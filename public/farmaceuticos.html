@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmácia - Gestão de Farmacêuticos</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --border: #cbd5e1;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            font-size: 1.15rem;
+            margin-top: 0;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 0.9rem;
+        }
+
+        .btn-container {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        .btn-secondary { background-color: #64748b; color: white; display: none; }
+
+        .table-responsive { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.85rem;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        th { background-color: #f8fafc; }
+
+        .actions { display: flex; gap: 6px; }
+        .btn-action { padding: 6px 10px; font-size: 0.75rem; border-radius: 4px; flex: unset; }
+        .btn-edit { background-color: #e2e8f0; color: #334155; }
+        .btn-delete { background-color: #fee2e2; color: var(--danger); }
+
+        .alert {
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 0.875rem;
+            display: none;
+        }
+        .alert-success { background-color: #dcfce7; color: #166534; }
+        .alert-error { background-color: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Farmácia - Equipe</h1>
+        <p>Sistema de Gestão de Farmacêuticos</p>
+    </header>
+
+    <div id="global-alert" class="alert"></div>
+
+    <div class="grid-layout">
+        <!-- FORMULÁRIO DE FARMACÊUTICOS -->
+        <div class="card">
+            <h2 id="farm-form-title">Cadastrar Farmacêutico</h2>
+            <form id="form-farm">
+                <div class="form-group">
+                    <label>Nome Completo *</label>
+                    <input type="text" id="farm_nome" required placeholder="Ex: Ana Paula Souza">
+                </div>
+                <div class="form-group">
+                    <label>CPF *</label>
+                    <input type="text" id="farm_cpf" required placeholder="Ex: 123.456.789-00">
+                </div>
+                <div class="form-group">
+                    <label>Data de Nascimento *</label>
+                    <input type="date" id="farm_nascimento" required>
+                </div>
+                <div class="form-group">
+                    <label>Registro CRF *</label>
+                    <input type="text" id="farm_crf" required placeholder="Ex: CRF-PR 12345">
+                </div>
+                <div class="form-group">
+                    <label>E-mail (opcional - gera automático)</label>
+                    <input type="email" id="farm_email" placeholder="ana.souza@farmacia.com">
+                </div>
+                <div class="form-group">
+                    <label>Telefone</label>
+                    <input type="text" id="farm_telefone" placeholder="Ex: (44) 99999-8888">
+                </div>
+                <div class="form-group">
+                    <label id="farm-senha-label">Senha *</label>
+                    <input type="password" id="farm_senha" required placeholder="Digite a senha de acesso">
+                </div>
+                <div class="btn-container">
+                    <button type="submit" class="btn-primary" id="farm-btn-salvar">Salvar</button>
+                    <button type="button" class="btn-secondary" id="farm-btn-cancelar" onclick="limparFarm()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- TABELA DE FARMACÊUTICOS -->
+        <div class="card">
+            <h2>Farmacêuticos Ativos</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cód.</th>
+                            <th>Nome Completo</th>
+                            <th>CPF</th>
+                            <th>CRF</th>
+                            <th>E-mail</th>
+                            <th>Telefone</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-farm">
+                        <tr><td colspan="7" style="text-align: center;">A carregar...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let editandoFarmCodigo = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+        carregarFarmaceuticos();
+    });
+
+    const formFarm = document.getElementById("form-farm");
+    formFarm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const dados = {
+            nome_completo: document.getElementById("farm_nome").value,
+            cpf: document.getElementById("farm_cpf").value,
+            data_nascimento: document.getElementById("farm_nascimento").value,
+            crf: document.getElementById("farm_crf").value,
+            email: document.getElementById("farm_email").value,
+            telefone: document.getElementById("farm_telefone").value,
+            senha: document.getElementById("farm_senha").value
+        };
+
+        const url = editandoFarmCodigo === null ? "/farmaceutico" : `/farmaceutico/${editandoFarmCodigo}`;
+        const method = editandoFarmCodigo === null ? "POST" : "PUT";
+
+        try {
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dados)
+            });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Sucesso!", "success");
+                limparFarm();
+                carregarFarmaceuticos();
+            } else {
+                mostrarAlerta(json.erro || "Erro ao processar farmacêutico.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    });
+
+    async function carregarFarmaceuticos() {
+        try {
+            const res = await fetch("/farmaceutico");
+            const lista = await res.json();
+            const tbody = document.getElementById("tabela-farm");
+            tbody.innerHTML = "";
+
+            if (!Array.isArray(lista) || lista.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align: center;">Nenhum farmacêutico registado.</td></tr>`;
+                return;
+            }
+
+            lista.forEach(f => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>#${f.codigo}</td>
+                    <td><strong>${f.nome_completo}</strong></td>
+                    <td>${f.cpf}</td>
+                    <td>${f.crf}</td>
+                    <td>${f.email || '-'}</td>
+                    <td>${f.telefone || '-'}</td>
+                    <td>
+                        <div class="actions">
+                            <button class="btn-action btn-edit">Editar</button>
+                            <button class="btn-action btn-delete">Excluir</button>
+                        </div>
+                    </td>
+                `;
+                tr.querySelector(".btn-edit").addEventListener("click", () => prepararEdicaoFarm(f));
+                tr.querySelector(".btn-delete").addEventListener("click", () => deletarFarm(f.codigo, f.nome_completo));
+                tbody.appendChild(tr);
+            });
+        } catch {
+            document.getElementById("tabela-farm").innerHTML = `<tr><td colspan="7" style="text-align: center; color: red;">Erro ao carregar farmacêuticos.</td></tr>`;
+        }
+    }
+
+    function prepararEdicaoFarm(f) {
+        editandoFarmCodigo = f.codigo;
+        document.getElementById("farm-form-title").innerText = `Editar Farmacêutico #${f.codigo}`;
+        document.getElementById("farm-btn-salvar").innerText = "Atualizar";
+        document.getElementById("farm-btn-cancelar").style.display = "block";
+
+        document.getElementById("farm_nome").value = f.nome_completo || '';
+        document.getElementById("farm_cpf").value = f.cpf || '';
+        document.getElementById("farm_nascimento").value = f.data_nascimento || '';
+        document.getElementById("farm_crf").value = f.crf || '';
+        document.getElementById("farm_email").value = f.email || '';
+        document.getElementById("farm_telefone").value = f.telefone || '';
+
+        const senhaInput = document.getElementById("farm_senha");
+        senhaInput.value = "";
+        senhaInput.required = false;
+        senhaInput.placeholder = "Deixe em branco para manter a atual";
+        document.getElementById("farm-senha-label").innerText = "Nova Senha (opcional)";
+    }
+
+    function limparFarm() {
+        editandoFarmCodigo = null;
+        document.getElementById("farm-form-title").innerText = "Cadastrar Farmacêutico";
+        document.getElementById("farm-btn-salvar").innerText = "Salvar";
+        document.getElementById("farm-btn-cancelar").style.display = "none";
+        formFarm.reset();
+
+        const senhaInput = document.getElementById("farm_senha");
+        senhaInput.required = true;
+        senhaInput.placeholder = "Digite a senha de acesso";
+        document.getElementById("farm-senha-label").innerText = "Senha *";
+    }
+
+    async function deletarFarm(codigo, nome) {
+        const motivo = prompt(`Informe o motivo obrigatório para excluir o farmacêutico ${nome} (#${codigo}):`);
+        if (motivo === null) return;
+        if (!motivo.trim()) {
+            mostrarAlerta("O motivo da exclusão é obrigatório.", "error");
+            return;
+        }
+
+        try {
+            const res = await fetch(`/farmaceutico/${codigo}`, {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ motivo_exclusao: motivo.trim() })
+            });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Farmacêutico removido!", "success");
+                carregarFarmaceuticos();
+            } else {
+                mostrarAlerta(json.erro || "Erro ao excluir farmacêutico.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    }
+
+    function mostrarAlerta(msg, tipo) {
+        const el = document.getElementById("global-alert");
+        el.innerText = msg;
+        el.className = `alert alert-${tipo}`;
+        el.style.display = "block";
+        setTimeout(() => { el.style.display = "none"; }, 4000);
+    }
+</script>
+</body>
+</html>
