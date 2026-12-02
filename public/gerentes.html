@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmácia - Gestão de Gerentes</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --border: #cbd5e1;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            font-size: 1.15rem;
+            margin-top: 0;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 0.9rem;
+        }
+
+        input:disabled {
+            background-color: #f1f5f9;
+            color: #64748b;
+            cursor: not-allowed;
+        }
+
+        .btn-container {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        .btn-secondary { background-color: #64748b; color: white; display: none; }
+
+        .table-responsive { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.85rem;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        th { background-color: #f8fafc; }
+
+        .actions { display: flex; gap: 6px; }
+        .btn-action { padding: 6px 10px; font-size: 0.75rem; border-radius: 4px; flex: unset; }
+        .btn-edit { background-color: #e2e8f0; color: #334155; }
+        .btn-delete { background-color: #fee2e2; color: var(--danger); }
+
+        .alert {
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 0.875rem;
+            display: none;
+        }
+        .alert-success { background-color: #dcfce7; color: #166534; }
+        .alert-error { background-color: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Farmácia - Administração</h1>
+        <p>Sistema de Gestão de Gerentes</p>
+    </header>
+
+    <div id="global-alert" class="alert"></div>
+
+    <div class="grid-layout">
+        <!-- FORMULÁRIO DE GERENTES -->
+        <div class="card">
+            <h2 id="ger-form-title">Cadastrar Gerente</h2>
+            <form id="form-ger">
+                <div class="form-group">
+                    <label>Nome *</label>
+                    <input type="text" id="ger_nome" required placeholder="Ex: Carlos Eduardo Lima">
+                </div>
+                <div class="form-group">
+                    <label>CPF *</label>
+                    <input type="text" id="ger_cpf" required placeholder="Ex: 12345678900">
+                </div>
+                <div class="form-group">
+                    <label>E-mail</label>
+                    <input type="email" id="ger_email" placeholder="carlos.gerente@farmacia.com">
+                </div>
+                <div class="form-group">
+                    <label>Telefone *</label>
+                    <input type="text" id="ger_telefone" required placeholder="Ex: 44999998888">
+                </div>
+                <div class="form-group">
+                    <label>Senha *</label>
+                    <input type="password" id="ger_senha" required placeholder="Digite a senha de acesso">
+                </div>
+                <div class="btn-container">
+                    <button type="submit" class="btn-primary" id="ger-btn-salvar">Salvar</button>
+                    <button type="button" class="btn-secondary" id="ger-btn-cancelar" onclick="limparGer()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- TABELA DE GERENTES -->
+        <div class="card">
+            <h2>Gerentes Ativos</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cód.</th>
+                            <th>Nome</th>
+                            <th>CPF</th>
+                            <th>E-mail</th>
+                            <th>Telefone</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-ger">
+                        <tr><td colspan="6" style="text-align: center;">A carregar...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let editandoGerCodigo = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+        carregarGerentes();
+    });
+
+    const formGer = document.getElementById("form-ger");
+    formGer.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const dados = {
+            Cpf: document.getElementById("ger_cpf").value,
+            Nome: document.getElementById("ger_nome").value,
+            Email: document.getElementById("ger_email").value,
+            Telefone: document.getElementById("ger_telefone").value,
+            Senha: document.getElementById("ger_senha").value
+        };
+
+        const url = editandoGerCodigo === null ? "/gerente" : `/gerente/${editandoGerCodigo}`;
+        const method = editandoGerCodigo === null ? "POST" : "PUT";
+
+        try {
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dados)
+            });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Sucesso!", "success");
+                limparGer();
+                carregarGerentes();
+            } else {
+                mostrarAlerta(json.erro || json.error || "Erro ao processar gerente.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    });
+
+    async function carregarGerentes() {
+        try {
+            const res = await fetch("/gerente");
+            const lista = await res.json();
+            const tbody = document.getElementById("tabela-ger");
+            tbody.innerHTML = "";
+
+            if (!Array.isArray(lista) || lista.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center;">Nenhum gerente registado.</td></tr>`;
+                return;
+            }
+
+            lista.forEach(g => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>#${g.codigo}</td>
+                    <td><strong>${g.nome}</strong></td>
+                    <td>${g.cpf}</td>
+                    <td>${g.email || '-'}</td>
+                    <td>${g.telefone || '-'}</td>
+                    <td>
+                        <div class="actions">
+                            <button class="btn-action btn-edit">Editar</button>
+                            <button class="btn-action btn-delete">Excluir</button>
+                        </div>
+                    </td>
+                `;
+                tr.querySelector(".btn-edit").addEventListener("click", () => prepararEdicaoGer(g));
+                tr.querySelector(".btn-delete").addEventListener("click", () => deletarGer(g.codigo));
+                tbody.appendChild(tr);
+            });
+        } catch {
+            document.getElementById("tabela-ger").innerHTML = `<tr><td colspan="6" style="text-align: center; color: red;">Erro ao carregar gerentes.</td></tr>`;
+        }
+    }
+
+    function prepararEdicaoGer(g) {
+        editandoGerCodigo = g.codigo;
+        document.getElementById("ger-form-title").innerText = `Editar Gerente #${g.codigo}`;
+        document.getElementById("ger-btn-salvar").innerText = "Atualizar";
+        document.getElementById("ger-btn-cancelar").style.display = "block";
+
+        document.getElementById("ger_nome").value = g.nome || '';
+        const cpfInput = document.getElementById("ger_cpf");
+        cpfInput.value = g.cpf || '';
+        cpfInput.disabled = true;
+
+        document.getElementById("ger_email").value = g.email || '';
+        document.getElementById("ger_telefone").value = g.telefone || '';
+        document.getElementById("ger_senha").value = "";
+        document.getElementById("ger_senha").placeholder = "Digite a senha atual ou nova";
+    }
+
+    function limparGer() {
+        editandoGerCodigo = null;
+        document.getElementById("ger-form-title").innerText = "Cadastrar Gerente";
+        document.getElementById("ger-btn-salvar").innerText = "Salvar";
+        document.getElementById("ger-btn-cancelar").style.display = "none";
+        formGer.reset();
+
+        const cpfInput = document.getElementById("ger_cpf");
+        cpfInput.disabled = false;
+        document.getElementById("ger_senha").placeholder = "Digite a senha de acesso";
+    }
+
+    async function deletarGer(codigo) {
+        if (!confirm(`Inativar gerente #${codigo}?`)) return;
+        try {
+            const res = await fetch(`/gerente/${codigo}`, { method: "DELETE" });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Gerente inativado!", "success");
+                carregarGerentes();
+            } else {
+                mostrarAlerta(json.erro || json.error || "Erro ao inativar gerente.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    }
+
+    function mostrarAlerta(msg, tipo) {
+        const el = document.getElementById("global-alert");
+        el.innerText = msg;
+        el.className = `alert alert-${tipo}`;
+        el.style.display = "block";
+        setTimeout(() => { el.style.display = "none"; }, 4000);
+    }
+</script>
+</body>
+</html>
