@@ -329,4 +329,56 @@ router.post('/', (req, res) => {
     }
 });
 
+// Rota GET: Listar histórico de vendas realizadas (/venda)
+router.get('/', (req, res) => {
+    try {
+        const vendas = db.prepare(`
+            SELECT v.codigo, v.cliente_codigo, v.cliente_cpf, c.Nome AS cliente_nome,
+                   v.subtotal, v.desconto, v.valor_total, v.data_venda,
+                   (SELECT COUNT(*) FROM itens_venda iv WHERE iv.venda_codigo = v.codigo) AS total_itens
+            FROM vendas v
+            LEFT JOIN cliente c ON c.Codigo = v.cliente_codigo
+            ORDER BY v.codigo DESC
+        `).all();
+
+        return res.status(200).json(vendas);
+    } catch (error) {
+        console.error("Erro ao listar vendas:", error);
+        return res.status(500).json({ erro: "Erro interno ao buscar o histórico de vendas." });
+    }
+});
+
+// Rota GET: Consultar resumo detalhado de uma venda específica (/venda/:codigo)
+router.get('/:codigo', (req, res) => {
+    const { codigo } = req.params;
+
+    try {
+        const venda = db.prepare(`
+            SELECT v.codigo, v.cliente_codigo, v.cliente_cpf, c.Nome AS cliente_nome,
+                   v.subtotal, v.desconto, v.valor_total, v.data_venda
+            FROM vendas v
+            LEFT JOIN cliente c ON c.Codigo = v.cliente_codigo
+            WHERE v.codigo = ?
+        `).get(codigo);
+
+        if (!venda) {
+            return res.status(404).json({ erro: "Venda não encontrada." });
+        }
+
+        const itens = db.prepare(`
+            SELECT codigo, tipo_item, item_codigo, nome_item, quantidade, preco_unitario, subtotal
+            FROM itens_venda
+            WHERE venda_codigo = ?
+        `).all(codigo);
+
+        return res.status(200).json({
+            ...venda,
+            itens
+        });
+    } catch (error) {
+        console.error("Erro ao consultar venda:", error);
+        return res.status(500).json({ erro: "Erro interno ao consultar os detalhes da venda." });
+    }
+});
+
 module.exports = router;
