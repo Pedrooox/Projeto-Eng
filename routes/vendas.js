@@ -27,6 +27,21 @@ function buscarItemCatalogo(tipoItem, codigo) {
     return null;
 }
 
+// Busca cliente ativo pelo CPF (aceita com ou sem pontuação)
+function buscarClienteAtivoPorCpf(cpf) {
+    const cpfLimpo = cpf ? cpf.toString().replace(/\D/g, '') : '';
+    const cpfTexto = cpf ? cpf.toString().trim() : '';
+
+    if (!cpfLimpo && !cpfTexto) return null;
+
+    return db.prepare(`
+        SELECT Codigo AS codigo, Cpf AS cpf, Nome AS nome, Email AS email, status
+        FROM cliente
+        WHERE (Cpf = ? OR (? != '' AND replace(replace(replace(Cpf, '.', ''), '-', ''), ' ', '') = ?))
+          AND status = 'ativo'
+    `).get(cpfTexto, cpfLimpo, cpfLimpo);
+}
+
 // Rota GET: Buscar medicamentos e produtos por código ou nome para adicionar à venda (/venda/itens)
 router.get('/itens', (req, res) => {
     const { termo, tipo } = req.query;
@@ -74,6 +89,30 @@ router.get('/itens', (req, res) => {
     } catch (error) {
         console.error("Erro ao buscar itens para venda:", error);
         return res.status(500).json({ erro: "Erro interno ao buscar itens disponíveis para venda." });
+    }
+});
+
+// Rota GET: Consultar cliente ativo por CPF para aplicar 10% de desconto (/venda/cliente/:cpf)
+router.get('/cliente/:cpf', (req, res) => {
+    const { cpf } = req.params;
+
+    try {
+        const cliente = buscarClienteAtivoPorCpf(cpf);
+        if (!cliente) {
+            return res.status(404).json({
+                elegivel_desconto: false,
+                erro: "Cliente não encontrado ou inativo."
+            });
+        }
+
+        return res.status(200).json({
+            elegivel_desconto: true,
+            desconto_percentual: 10,
+            cliente
+        });
+    } catch (error) {
+        console.error("Erro ao consultar cliente por CPF:", error);
+        return res.status(500).json({ erro: "Erro interno ao verificar CPF do cliente." });
     }
 });
 
