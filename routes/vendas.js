@@ -181,4 +181,152 @@ router.post('/validar-item', (req, res) => {
     }
 });
 
+// Rota POST: Realizar venda com cálculo total, 10% de desconto para cliente ativo e baixa automática no estoque (/venda)
+router.post('/', (req, res) => {
+    const { cpf_cliente, cpf, itens } = req.body || {};
+    const cpfValor = cpf_cliente !== undefined ? cpf_cliente : cpf;
+
+    if (!Array.isArray(itens) || itens.length === 0) {
+        return res.status(400).json({ erro: "Informe ao menos um item para realizar a venda." });
+    }
+
+    // Agrupa itens iguais no carrinho para validar a quantidade total contra o estoque
+    const itensAgrupados = new Map();
+    for (const item of itens) {
+        const tipoValor = item?.tipo_item !== undefined ? item.tipo_item : item?.tipo;
+        const codigoValor = item?.codigo !== undefined ? item.codigo : item?.item_codigo;
+        const qtdValor = Number(item?.quantidade);
+
+        const tipoNorm = tipoValor ? tipoValor.toString().trim().toLowerCase() : '';
+        const codNum = Number(codigoValor);
+
+        if ((tipoNorm !== 'medicamento' && tipoNorm !== 'produto') || !Number.isInteger(codNum) || codNum <= 0) {
+            return res.status(400).json({ erro: "Cada item deve informar 'tipo_item' ('medicamento' ou 'produto') e 'codigo' válido." });
+        }
+
+        if (!Number.isInteger(qtdValor) || qtdValor <= 0) {
+            return res.status(400).json({ erro: "A quantidade de cada item deve ser um número inteiro maior que zero." });
+        }
+
+        const chave = `${tipoNorm}:${codNum}`;
+        const atual = itensAgrupados.get(chave);
+        if (atual) {
+            atual.quantidade += qtdValor;
+        } else {
+            itensAgrupados.set(chave, { tipo_item: tipoNorm, codigo: codNum, quantidade: qtdValor });
+        }
+    }
+
+    try {
+        let clienteAtivo = null;
+        if (cpfValor && cpfValor.toString().trim()) {
+            clienteAtivo = buscarClienteAtivoPorCpf(cpfValor);
+            if (!clienteAtivo) {
+                return res.status(404).json({ erro: "Cliente não encontrado ou inativo para aplicação de desconto." });
+            }
+        }
+
+        const registrarVenda = db.transaction(() => {
+            const itensProcessados = [];
+            let subtotalGeral = 0;
+
+            for (const entrada of itensAgrupados.values()) {
+                const check = validarDisponibilidadeItem(entrada.tipo_item, entrada.codigo, entrada.quantidade);
+                if (check.erro) {
+                    const err = new Error(check.erro);
+                    err.statusCode = check.status;
+                    err.estoque_atual = check.estoque_atual;
+                    throw err;
+                }
+
+                const subtotalItem = Number((check.item.preco * check.quantidade).toFixed(2));
+                subtotalGeral = Number((subtotalGeral + subtotalItem).toFixed(2));
+
+                itensProcessados.push({
+                    tipo_item: check.item.tipo_item,
+                    item_codigo: check.item.codigo,
+                    nome_item: check.item.nome,
+                    quantidade: check.quantidade,
+                    preco_unitario: check.item.preco,
+                    subtotal: subtotalItem
+                });
+            }
+
+            const descontoPercentual = clienteAtivo ? 10 : 0;
+            const desconto = clienteAtivo ? Number((subtotalGeral * 0.10).toFixed(2)) : 0;
+            const valorTotal = Number((subtotalGeral - desconto).toFixed(2));
+
+            const vendaInfo = db.prepare(`
+                INSERT INTO vendas (cliente_codigo, cliente_cpf, subtotal, desconto, valor_total)
+                VALUES (?, ?, ?, ?, ?)
+            `).run(
+                clienteAtivo ? clienteAtivo.codigo : null,
+                clienteAtivo ? clienteAtivo.cpf : null,
+                subtotalGeral,
+                desconto,
+                valorTotal
+            );
+
+            const vendaCodigo = vendaInfo.lastInsertRowid;
+
+            const insertItem = db.prepare(`
+                INSERT INTO itens_venda (venda_codigo, tipo_item, item_codigo, nome_item, quantidade, preco_unitario, subtotal)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            `);
+
+            const baixaMedicamento = db.prepare('UPDATE medicamentos SET quantidade = quantidade - ? WHERE codigo = ? AND quantidade >= ?');
+            const baixaProduto = db.prepare('UPDATE produtos SET quantidade = quantidade - ? WHERE codigo = ? AND quantidade >= ?');
+
+            for (const itemVenda of itensProcessados) {
+                insertItem.run(
+                    vendaCodigo,
+                    itemVenda.tipo_item,
+                    itemVenda.item_codigo,
+                    itemVenda.nome_item,
+                    itemVenda.quantidade,
+                    itemVenda.preco_unitario,
+                    itemVenda.subtotal
+                );
+
+                const stmtBaixa = itemVenda.tipo_item === 'medicamento' ? baixaMedicamento : baixaProduto;
+                const upd = stmtBaixa.run(itemVenda.quantidade, itemVenda.item_codigo, itemVenda.quantidade);
+                if (upd.changes !== 1) {
+                    const err = new Error(`Falha ao dar baixa no estoque do item '${itemVenda.nome_item}'.`);
+                    err.statusCode = 400;
+                    throw err;
+                }
+            }
+
+            const vendaSalva = db.prepare('SELECT data_venda FROM vendas WHERE codigo = ?').get(vendaCodigo);
+
+            return {
+                codigo: vendaCodigo,
+                cliente: clienteAtivo ? { codigo: clienteAtivo.codigo, nome: clienteAtivo.nome, cpf: clienteAtivo.cpf } : null,
+                itens: itensProcessados,
+                subtotal: subtotalGeral,
+                desconto_percentual: descontoPercentual,
+                desconto,
+                valor_total: valorTotal,
+                data_venda: vendaSalva ? vendaSalva.data_venda : null
+            };
+        });
+
+        const resumoVenda = registrarVenda();
+
+        return res.status(201).json({
+            message: "Venda realizada com sucesso!",
+            venda: resumoVenda
+        });
+    } catch (error) {
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({
+                erro: error.message,
+                ...(error.estoque_atual !== undefined ? { estoque_atual: error.estoque_atual } : {})
+            });
+        }
+        console.error("Erro ao realizar venda:", error);
+        return res.status(500).json({ erro: "Erro interno no servidor ao tentar realizar a venda." });
+    }
+});
+
 module.exports = router;
