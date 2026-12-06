@@ -42,6 +42,40 @@ function buscarClienteAtivoPorCpf(cpf) {
     `).get(cpfTexto, cpfLimpo, cpfLimpo);
 }
 
+// Valida se o item existe e possui saldo suficiente em estoque
+function validarDisponibilidadeItem(tipoItemRaw, codigoRaw, quantidadeRaw) {
+    const tipoItem = tipoItemRaw ? tipoItemRaw.toString().trim().toLowerCase() : '';
+    const codigo = Number(codigoRaw);
+    const quantidade = Number(quantidadeRaw);
+
+    if (tipoItem !== 'medicamento' && tipoItem !== 'produto') {
+        return { status: 400, erro: "O campo 'tipo_item' deve ser 'medicamento' ou 'produto'." };
+    }
+
+    if (!Number.isInteger(codigo) || codigo <= 0) {
+        return { status: 400, erro: "O código do item é inválido." };
+    }
+
+    if (!Number.isInteger(quantidade) || quantidade <= 0) {
+        return { status: 400, erro: "A quantidade deve ser um número inteiro maior que zero." };
+    }
+
+    const item = buscarItemCatalogo(tipoItem, codigo);
+    if (!item) {
+        return { status: 404, erro: `${tipoItem === 'medicamento' ? 'Medicamento' : 'Produto'} de código ${codigo} não encontrado.` };
+    }
+
+    if (item.quantidade < quantidade) {
+        return {
+            status: 400,
+            erro: `Estoque insuficiente para '${item.nome}'. Disponível: ${item.quantidade}.`,
+            estoque_atual: item.quantidade
+        };
+    }
+
+    return { item, quantidade };
+}
+
 // Rota GET: Buscar medicamentos e produtos por código ou nome para adicionar à venda (/venda/itens)
 router.get('/itens', (req, res) => {
     const { termo, tipo } = req.query;
@@ -113,6 +147,37 @@ router.get('/cliente/:cpf', (req, res) => {
     } catch (error) {
         console.error("Erro ao consultar cliente por CPF:", error);
         return res.status(500).json({ erro: "Erro interno ao verificar CPF do cliente." });
+    }
+});
+
+// Rota POST: Validar disponibilidade de estoque antes de adicionar item ao carrinho (/venda/validar-item)
+router.post('/validar-item', (req, res) => {
+    const { tipo_item, tipo, codigo, item_codigo, quantidade } = req.body || {};
+    const tipoValor = tipo_item !== undefined ? tipo_item : tipo;
+    const codigoValor = codigo !== undefined ? codigo : item_codigo;
+
+    try {
+        const resultado = validarDisponibilidadeItem(tipoValor, codigoValor, quantidade);
+        if (resultado.erro) {
+            return res.status(resultado.status).json({
+                disponivel: false,
+                erro: resultado.erro,
+                ...(resultado.estoque_atual !== undefined ? { estoque_atual: resultado.estoque_atual } : {})
+            });
+        }
+
+        const subtotal = Number((resultado.item.preco * resultado.quantidade).toFixed(2));
+        return res.status(200).json({
+            disponivel: true,
+            item: {
+                ...resultado.item,
+                quantidade_solicitada: resultado.quantidade,
+                subtotal
+            }
+        });
+    } catch (error) {
+        console.error("Erro ao validar item da venda:", error);
+        return res.status(500).json({ erro: "Erro interno ao validar disponibilidade do item." });
     }
 });
 
