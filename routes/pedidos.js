@@ -2,6 +2,45 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 
+// Função auxiliar para validar se os itens existem no banco 
+function validarEPrepararItens(itens) {
+    if (!Array.isArray(itens) || itens.length === 0) {
+        throw { status: 400, message: "O pedido deve conter uma lista com pelo menos um item." };
+    }
+
+    const itensValidados = [];
+
+    for (const item of itens) {
+        const { tipo, codigo, quantidade } = item;
+
+        if (!['medicamento', 'produto'].includes(tipo)) {
+            throw { status: 400, message: "O tipo do item deve ser 'medicamento' ou 'produto'." };
+        }
+
+        if (!codigo || !quantidade || Number(quantidade) <= 0 || !Number.isInteger(Number(quantidade))) {
+            throw { status: 400, message: "Cada item deve possuir 'codigo' e 'quantidade' inteira maior que zero." };
+        }
+
+        const tabela = tipo === 'medicamento' ? 'medicamentos' : 'produtos';
+        const colunaNome = tipo === 'medicamento' ? 'nome_comercial' : 'nome';
+
+        const registro = db.prepare(`SELECT codigo, ${colunaNome} AS nome FROM ${tabela} WHERE codigo = ?`).get(codigo);
+
+        if (!registro) {
+            throw { status: 404, message: `${tipo === 'medicamento' ? 'Medicamento' : 'Produto'} de código ${codigo} não encontrado.` };
+        }
+
+        itensValidados.push({
+            tipo_item: tipo,
+            item_codigo: Number(codigo),
+            nome: registro.nome,
+            quantidade: Number(quantidade)
+        });
+    }
+
+    return itensValidados;
+}
+
 // POST - Registrar novo pedido (/pedido)
 router.post('/', (req, res) => {
     const { fornecedor, itens } = req.body;
