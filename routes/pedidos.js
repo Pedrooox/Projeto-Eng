@@ -91,6 +91,68 @@ router.get('/', (req, res) => {
     }
 });
 
+// PUT - Editar fornecedor ou itens de um pedido pendente 
+router.put('/:codigo', (req, res) => {
+    const { codigo } = req.params;
+    const { fornecedor, itens } = req.body;
+
+    if (!fornecedor || !String(fornecedor).trim()) {
+        return res.status(400).json({ erro: "O campo 'fornecedor' é obrigatório." });
+    }
+
+    try {
+        const pedidoAtual = db.prepare(`SELECT * FROM pedidos WHERE codigo = ?`).get(codigo);
+
+        if (!pedidoAtual) {
+            return res.status(404).json({ erro: "Pedido não encontrado." });
+        }
+
+        if (pedidoAtual.status !== 'pendente') {
+            return res.status(400).json({
+                erro: `Não é possível editar este pedido pois o status atual é '${pedidoAtual.status}'.`
+            });
+        }
+
+        const itensValidados = validarEPrepararItens(itens);
+        const fornecedorFormatado = String(fornecedor).trim();
+
+        const atualizarPedido = db.transaction(() => {
+            db.prepare(`UPDATE pedidos SET fornecedor = ? WHERE codigo = ?`)
+                .run(fornecedorFormatado, codigo);
+
+            // Substitui os itens antigos pelos novos
+            db.prepare(`DELETE FROM pedido_itens WHERE pedido_codigo = ?`).run(codigo);
+
+            const stmtItem = db.prepare(`
+                INSERT INTO pedido_itens (pedido_codigo, tipo_item, item_codigo, quantidade)
+                VALUES (?, ?, ?, ?)
+            `);
+
+            for (const item of itensValidados) {
+                stmtItem.run(codigo, item.tipo_item, item.item_codigo, item.quantidade);
+            }
+        });
+
+        atualizarPedido();
+
+        return res.status(200).json({
+            message: "Pedido atualizado com sucesso!",
+            pedido: {
+                codigo: Number(codigo),
+                fornecedor: fornecedorFormatado,
+                status: 'pendente',
+                itens: itensValidados
+            }
+        });
+    } catch (error) {
+        if (error.status) {
+            return res.status(error.status).json({ erro: error.message });
+        }
+        console.error("Erro ao editar pedido:", error);
+        return res.status(500).json({ erro: "Erro interno ao atualizar o pedido." });
+    }
+});
+
 // DELETE - Cancelar pedido pendente com confirmação do gerente (/pedido/:codigo)
 router.delete('/:codigo', (req, res) => {
     const { codigo } = req.params;
