@@ -90,3 +90,53 @@ router.get('/', (req, res) => {
         return res.status(500).json({ erro: "Erro interno ao listar os pedidos." });
     }
 });
+
+// DELETE - Cancelar pedido pendente com confirmação do gerente (/pedido/:codigo)
+router.delete('/:codigo', (req, res) => {
+    const { codigo } = req.params;
+    const { cpf_gerente, senha_gerente } = req.body;
+
+    if (!cpf_gerente || !senha_gerente) {
+        return res.status(400).json({
+            erro: "É necessário informar 'cpf_gerente' e 'senha_gerente' para confirmar o cancelamento."
+        });
+    }
+
+    try {
+        // 1. Valida credenciais de um gerente ativo
+        const cpfLimpo = String(cpf_gerente).replace(/\D/g, '');
+        const gerente = db.prepare(`
+            SELECT Codigo, Nome FROM gerente 
+            WHERE (Cpf = ? OR Cpf = ?) AND Senha = ? AND status = 'ativo'
+        `).get(cpfLimpo, String(cpf_gerente).trim(), String(senha_gerente).trim());
+
+        if (!gerente) {
+            return res.status(401).json({
+                erro: "Credenciais de gerente inválidas ou gerente inativo."
+            });
+        }
+
+        // 2. Verifica se o pedido existe e está pendente
+        const pedido = db.prepare(`SELECT * FROM pedidos WHERE codigo = ?`).get(codigo);
+
+        if (!pedido) {
+            return res.status(404).json({ erro: "Pedido não encontrado." });
+        }
+
+        if (pedido.status !== 'pendente') {
+            return res.status(400).json({
+                erro: `Não é possível cancelar este pedido pois o status atual é '${pedido.status}'.`
+            });
+        }
+
+        // 3. Realiza o cancelamento lógico
+        db.prepare(`UPDATE pedidos SET status = 'cancelado' WHERE codigo = ?`).run(codigo);
+
+        return res.status(200).json({
+            message: `Pedido #${codigo} cancelado com sucesso pelo gerente ${gerente.Nome}.`
+        });
+    } catch (error) {
+        console.error("Erro ao cancelar pedido:", error);
+        return res.status(500).json({ erro: "Erro interno ao cancelar o pedido." });
+    }
+});
