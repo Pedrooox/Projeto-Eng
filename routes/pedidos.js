@@ -192,6 +192,43 @@ router.put('/:codigo', (req, res) => {
     }
 });
 
+// PATCH - Confirmar recebimento do pedido e somar no estoque
+router.patch('/:codigo/receber', (req, res) => {
+    const { codigo } = req.params;
+
+    try {
+        const pedido = db.prepare(`SELECT * FROM pedidos WHERE codigo = ?`).get(codigo);
+
+        if (!pedido){
+            return res.status(404).json({ erro: "Pedido não encontrado."});
+        }
+
+        if (pedido.status !== 'pendente') {
+            return res.status(400).json({
+                erro: `Apenas pedidos pendentes podem ser recebidos. Status atual: '${pedido.status}'.`
+            });
+        }
+        const itens = db.prepare(`SELECT * FROM pedido_itens WHERE pedido_codigo = ?`).all(codigo);      
+        const receberPedido = db.transaction(() => {
+            for (const item of itens) {
+                const tabela = item.tipo_item === 'medicamento' ? 'medicamentos' : 'produtos';
+                db.prepare(`UPDATE ${tabela} SET quantidade = quantidade + ? WHERE codigo = ?`)
+                    .run(item.quantidade, item.item_codigo);
+            }
+
+            db.prepare(`UPDATE pedidos SET status = 'recebido' WHERE codigo = ?`).run(codigo);
+        });
+
+        receberPedido();
+
+        return res.status(200).json({
+            message: "Pedido marcado como recebido e estoque atualizado com sucesso!"
+        });
+    } catch (error) {
+        console.error("Erro ao receber pedido:", error);
+        return res.status(500).json({ erro: "Erro interno ao confirmar recebimento do pedido." });
+    }
+});
 // DELETE - Cancelar pedido pendente com confirmação do gerente (/pedido/:codigo)
 router.delete('/:codigo', (req, res) => {
     const { codigo } = req.params;
