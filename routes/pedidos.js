@@ -53,3 +53,40 @@ router.post('/', (req, res) => {
         return res.status(500).json({ erro: "Erro interno ao registrar o pedido." });
     }
 });
+
+// GET - Listar todos os pedidos com seus respectivos itens (/pedido)
+router.get('/', (req, res) => {
+    try {
+        const pedidos = db.prepare(`
+            SELECT codigo, fornecedor, status, data_pedido
+            FROM pedidos
+            ORDER BY codigo DESC
+        `).all();
+
+        const stmtItens = db.prepare(`
+            SELECT 
+                pi.codigo,
+                pi.tipo_item,
+                pi.item_codigo,
+                pi.quantidade,
+                CASE 
+                    WHEN pi.tipo_item = 'medicamento' THEN m.nome_comercial
+                    ELSE p.nome
+                END AS nome_item
+            FROM pedido_itens pi
+            LEFT JOIN medicamentos m ON pi.tipo_item = 'medicamento' AND pi.item_codigo = m.codigo
+            LEFT JOIN produtos p ON pi.tipo_item = 'produto' AND pi.item_codigo = p.codigo
+            WHERE pi.pedido_codigo = ?
+        `);
+
+        const resultado = pedidos.map(pedido => ({
+            ...pedido,
+            itens: stmtItens.all(pedido.codigo)
+        }));
+
+        return res.status(200).json(resultado);
+    } catch (error) {
+        console.error("Erro ao listar pedidos:", error);
+        return res.status(500).json({ erro: "Erro interno ao listar os pedidos." });
+    }
+});
