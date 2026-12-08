@@ -85,6 +85,28 @@ db.exec(`
     );
 `);
 
+// Criação da tabela de pedidos de abastecimento
+db.exec(`
+    CREATE TABLE IF NOT EXISTS pedidos (
+        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+        fornecedor TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pendente', -- 'pendente', 'recebido', 'cancelado'
+        data_pedido DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+`);
+
+// Criação da tabela de itens do pedido
+db.exec(`
+    CREATE TABLE IF NOT EXISTS pedido_itens (
+        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+        pedido_codigo INTEGER NOT NULL,
+        tipo_item TEXT NOT NULL, -- 'medicamento' ou 'produto'
+        item_codigo INTEGER NOT NULL,
+        quantidade INTEGER NOT NULL,
+        FOREIGN KEY (pedido_codigo) REFERENCES pedidos(codigo) ON DELETE CASCADE
+    );
+`);
+
 // Criação das tabelas de vendas e itens_venda
 db.exec(`
     CREATE TABLE IF NOT EXISTS vendas (
