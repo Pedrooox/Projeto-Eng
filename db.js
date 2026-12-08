@@ -85,6 +85,7 @@ db.exec(`
     );
 `);
 
+// Criação da tabela de pedidos de abastecimento
 db.exec(`
     CREATE TABLE IF NOT EXISTS pedidos (
         codigo INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -103,6 +104,32 @@ db.exec(`
         item_codigo INTEGER NOT NULL,
         quantidade INTEGER NOT NULL,
         FOREIGN KEY (pedido_codigo) REFERENCES pedidos(codigo) ON DELETE CASCADE
+    );
+`);
+
+// Criação das tabelas de vendas e itens_venda
+db.exec(`
+    CREATE TABLE IF NOT EXISTS vendas (
+        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+        cliente_codigo INTEGER,
+        cliente_cpf TEXT,
+        subtotal REAL NOT NULL,
+        desconto REAL NOT NULL DEFAULT 0,
+        valor_total REAL NOT NULL,
+        data_venda DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (cliente_codigo) REFERENCES cliente(Codigo)
+    );
+
+    CREATE TABLE IF NOT EXISTS itens_venda (
+        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+        venda_codigo INTEGER NOT NULL,
+        tipo_item TEXT NOT NULL,
+        item_codigo INTEGER NOT NULL,
+        nome_item TEXT NOT NULL,
+        quantidade INTEGER NOT NULL,
+        preco_unitario REAL NOT NULL,
+        subtotal REAL NOT NULL,
+        FOREIGN KEY (venda_codigo) REFERENCES vendas(codigo)
     );
 `);
 

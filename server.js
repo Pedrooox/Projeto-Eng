@@ -8,6 +8,7 @@ const gerentesRoutes = require('./routes/gerentes');
 const clienteRoutes = require('./routes/clientes');
 const coletoresRoutes = require('./routes/coletores');
 const pedidosRoutes = require('./routes/pedidos');
+const vendasRoutes = require('./routes/vendas');
 
 const app = express();
 app.use(express.json());
@@ -21,6 +22,7 @@ app.use('/gerente', gerentesRoutes);
 app.use('/cliente', clienteRoutes);
 app.use('/coletor', coletoresRoutes);
 app.use('/pedido', pedidosRoutes);
+app.use('/venda', vendasRoutes);
 
 const PORT = 3000;
 app.listen(PORT, () => {
