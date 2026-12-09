@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmácia - Gestão de Coletores</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --border: #cbd5e1;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            font-size: 1.15rem;
+            margin-top: 0;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 0.9rem;
+        }
+
+        .btn-container {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        .btn-secondary { background-color: #64748b; color: white; }
+
+        .table-responsive { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.85rem;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        th { background-color: #f8fafc; }
+
+        .actions { display: flex; gap: 6px; }
+        .btn-action { padding: 6px 10px; font-size: 0.75rem; border-radius: 4px; flex: unset; }
+        .btn-edit { background-color: #e2e8f0; color: #334155; }
+        .btn-delete { background-color: #fee2e2; color: var(--danger); }
+
+        .alert {
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 0.875rem;
+            display: none;
+        }
+        .alert-success { background-color: #dcfce7; color: #166534; }
+        .alert-error { background-color: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Farmácia - Coletores</h1>
+        <p>Sistema de Gestão de Coletores</p>
+    </header>
+
+    <div id="global-alert" class="alert"></div>
+
+    <div class="grid-layout">
+        <div class="card">
+            <h2 id="col-form-title">Cadastrar Coletor</h2>
+            <form id="form-col">
+                <div class="form-group">
+                    <label>Nome Completo *</label>
+                    <input type="text" id="col_nome" required placeholder="Ex: João Carlos Silva">
+                </div>
+                <div class="form-group">
+                    <label>CPF *</label>
+                    <input type="text" id="col_cpf" required placeholder="Ex: 123.456.789-00">
+                </div>
+                <div class="form-group">
+                    <label>Telefone *</label>
+                    <input type="text" id="col_telefone" required placeholder="Ex: (44) 99999-8888">
+                </div>
+                <div class="form-group">
+                    <label id="col-senha-label">Senha *</label>
+                    <input type="password" id="col_senha" required placeholder="Digite a senha de acesso">
+                </div>
+                <div class="btn-container">
+                    <button type="submit" class="btn-primary" id="col-btn-salvar">Salvar</button>
+                    <button type="button" class="btn-secondary" id="col-btn-cancelar" onclick="cancelarOperacaoCol()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Coletores Ativos</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cód.</th>
+                            <th>Nome Completo</th>
+                            <th>CPF</th>
+                            <th>Telefone</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-col">
+                        <tr><td colspan="5" style="text-align: center;">A carregar...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="coletores.js"></script>
+<script>
+    const API_COLETOR = "/coletor";
+    let editandoColCodigo = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+        carregarColetores();
+    });
+
+    const formCol = document.getElementById("form-col");
+    formCol.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const dados = {
+            nome_completo: document.getElementById("col_nome").value,
+            cpf: document.getElementById("col_cpf").value,
+            telefone: document.getElementById("col_telefone").value,
+            senha: document.getElementById("col_senha").value
+        };
+
+        const url = editandoColCodigo === null ? API_COLETOR : `${API_COLETOR}/${editandoColCodigo}`;
+        const method = editandoColCodigo === null ? "POST" : "PUT";
+
+        try {
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dados)
+            });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Sucesso!", "success");
+                limparCol();
+                carregarColetores();
+            } else {
+                mostrarAlerta(json.erro || json.error || "Erro ao processar coletor.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    });
+
+    async function carregarColetores() {
+        try {
+            const res = await fetch(API_COLETOR);
+            const lista = await res.json();
+            const tbody = document.getElementById("tabela-col");
+            tbody.innerHTML = "";
+
+            if (!Array.isArray(lista) || lista.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center;">Nenhum coletor registado.</td></tr>`;
+                return;
+            }
+
+            lista.forEach(c => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>#${c.codigo}</td>
+                    <td><strong>${c.nome_completo}</strong></td>
+                    <td>${c.cpf}</td>
+                    <td>${c.telefone || '-'}</td>
+                    <td>
+                        <div class="actions">
+                            <button class="btn-action btn-edit">Editar</button>
+                            <button class="btn-action btn-delete">Excluir</button>
+                        </div>
+                    </td>
+                `;
+                tr.querySelector(".btn-edit").addEventListener("click", () => prepararEdicaoCol(c));
+                tr.querySelector(".btn-delete").addEventListener("click", () => deletarCol(c.codigo, c.nome_completo));
+                tbody.appendChild(tr);
+            });
+        } catch {
+            document.getElementById("tabela-col").innerHTML = `<tr><td colspan="5" style="text-align: center; color: red;">Erro ao carregar coletores.</td></tr>`;
+        }
+    }
+
+    function prepararEdicaoCol(c) {
+        editandoColCodigo = c.codigo;
+        document.getElementById("col-form-title").innerText = `Editar Coletor #${c.codigo}`;
+        document.getElementById("col-btn-salvar").innerText = "Atualizar";
+
+        document.getElementById("col_nome").value = c.nome_completo || '';
+        document.getElementById("col_cpf").value = c.cpf || '';
+        document.getElementById("col_telefone").value = c.telefone || '';
+
+        const senhaInput = document.getElementById("col_senha");
+        senhaInput.value = "";
+        senhaInput.required = false;
+        senhaInput.placeholder = "Deixe em branco para manter a atual";
+        document.getElementById("col-senha-label").innerText = "Nova Senha (opcional)";
+    }
+
+    function cancelarOperacaoCol() {
+        if (!confirm("Deseja mesmo cancelar a operação? Isto apagará os dados preenchidos até agora")) {
+            return;
+        }
+        limparCol();
+    }
+
+    function limparCol() {
+        editandoColCodigo = null;
+        document.getElementById("col-form-title").innerText = "Cadastrar Coletor";
+        document.getElementById("col-btn-salvar").innerText = "Salvar";
+        formCol.reset();
+
+        const senhaInput = document.getElementById("col_senha");
+        senhaInput.required = true;
+        senhaInput.placeholder = "Digite a senha de acesso";
+        document.getElementById("col-senha-label").innerText = "Senha *";
+    }
+
+    async function deletarCol(codigo, nome) {
+        if (!confirm(`Remover coletor ${nome} (#${codigo})?`)) return;
+        try {
+            const res = await fetch(`${API_COLETOR}/${codigo}`, {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ confirmacao: true })
+            });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Coletor removido!", "success");
+                carregarColetores();
+            } else {
+                mostrarAlerta(json.erro || json.error || "Erro ao remover coletor.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    }
+
+    function mostrarAlerta(msg, tipo) {
+        const el = document.getElementById("global-alert");
+        el.innerText = msg;
+        el.className = `alert alert-${tipo}`;
+        el.style.display = "block";
+        setTimeout(() => { el.style.display = "none"; }, 4000);
+    }
+</script>
+
+</body>
+</html>
