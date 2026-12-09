@@ -1,136 +1,160 @@
 const Database = require('better-sqlite3');
-const db = new Database(process.env.DB_PATH || 'database.sqlite');
 
-// Criação da tabela de medicamentos para o projeto
-db.exec(`
-    CREATE TABLE IF NOT EXISTS medicamentos (
-        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        nome_comercial TEXT NOT NULL,
-        nome_generico TEXT,
-        unidade_medida TEXT,
-        validade TEXT,
-        preco REAL NOT NULL,
-        quantidade INTEGER NOT NULL DEFAULT 0
-    );
-`);
+class DatabaseSingleton {
+    constructor() {
+        if (DatabaseSingleton.instance) {
+            return DatabaseSingleton.instance;
+        }
 
-// Criação da tabela de produtos (não-medicamentos: higiene, cosméticos, perfumaria, etc.)
-db.exec(`
-    CREATE TABLE IF NOT EXISTS produtos (
-        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        nome TEXT NOT NULL,
-        categoria TEXT NOT NULL,
-        marca TEXT,
-        codigo_barras TEXT UNIQUE,
-        unidade_medida TEXT,
-        preco REAL NOT NULL,
-        quantidade INTEGER NOT NULL DEFAULT 0
-    );
-`);
+        this.db = new Database(process.env.DB_PATH || 'database.sqlite');
+        this._initSchema();
+        DatabaseSingleton.instance = this;
+    }
 
-// Criação da tabela de farmacêuticos
-db.exec(`
-    CREATE TABLE IF NOT EXISTS farmaceuticos (
-        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        nome_completo TEXT NOT NULL,
-        cpf TEXT NOT NULL UNIQUE,
-        data_nascimento TEXT NOT NULL,
-        crf TEXT NOT NULL UNIQUE,
-        senha TEXT NOT NULL,
-        email TEXT UNIQUE,
-        telefone TEXT,
-        status TEXT NOT NULL DEFAULT 'ativo',
-        motivo_exclusao TEXT,
-        data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
-`);
+    _initSchema() {
+        // Criação da tabela de medicamentos para o projeto
+        this.db.exec(`
+            CREATE TABLE IF NOT EXISTS medicamentos (
+                codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome_comercial TEXT NOT NULL,
+                nome_generico TEXT,
+                unidade_medida TEXT,
+                validade TEXT,
+                preco REAL NOT NULL,
+                quantidade INTEGER NOT NULL DEFAULT 0
+            );
+        `);
 
-// Criação da tabela de gerentes
-db.exec(`
-    CREATE TABLE IF NOT EXISTS gerente (
-        Codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        Cpf TEXT NOT NULL UNIQUE,
-        Nome TEXT NOT NULL,
-        Email TEXT,
-        Telefone TEXT NOT NULL,
-        Senha TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'ativo',
-        data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
-`);
+        // Criação da tabela de produtos (não-medicamentos: higiene, cosméticos, perfumaria, etc.)
+        this.db.exec(`
+            CREATE TABLE IF NOT EXISTS produtos (
+                codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome TEXT NOT NULL,
+                categoria TEXT NOT NULL,
+                marca TEXT,
+                codigo_barras TEXT UNIQUE,
+                unidade_medida TEXT,
+                preco REAL NOT NULL,
+                quantidade INTEGER NOT NULL DEFAULT 0
+            );
+        `);
 
-// Criação da tabela de clientes
-db.exec(`
-    CREATE TABLE IF NOT EXISTS cliente (
-        Codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        Cpf TEXT NOT NULL UNIQUE,
-        Nome TEXT,
-        Email TEXT NOT NULL,
-        Telefone TEXT,
-        status TEXT NOT NULL DEFAULT 'ativo',
-        data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
-`);
+        // Criação da tabela de farmacêuticos
+        this.db.exec(`
+            CREATE TABLE IF NOT EXISTS farmaceuticos (
+                codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome_completo TEXT NOT NULL,
+                cpf TEXT NOT NULL UNIQUE,
+                data_nascimento TEXT NOT NULL,
+                crf TEXT NOT NULL UNIQUE,
+                senha TEXT NOT NULL,
+                email TEXT UNIQUE,
+                telefone TEXT,
+                status TEXT NOT NULL DEFAULT 'ativo',
+                motivo_exclusao TEXT,
+                data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        `);
 
-// Criação da tabela de coletores
-db.exec(`
-    CREATE TABLE IF NOT EXISTS coletores (
-        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        nome_completo TEXT NOT NULL,
-        cpf TEXT NOT NULL UNIQUE,
-        telefone TEXT NOT NULL UNIQUE,
-        senha TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'ativo',
-        data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
-`);
+        // Criação da tabela de gerentes
+        this.db.exec(`
+            CREATE TABLE IF NOT EXISTS gerente (
+                Codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                Cpf TEXT NOT NULL UNIQUE,
+                Nome TEXT NOT NULL,
+                Email TEXT,
+                Telefone TEXT NOT NULL,
+                Senha TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'ativo',
+                data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        `);
 
-// Criação da tabela de pedidos de abastecimento
-db.exec(`
-    CREATE TABLE IF NOT EXISTS pedidos (
-        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        fornecedor TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'pendente', -- 'pendente', 'recebido', 'cancelado'
-        data_pedido DATETIME DEFAULT CURRENT_TIMESTAMP
-    );
-`);
+        // Criação da tabela de clientes
+        this.db.exec(`
+            CREATE TABLE IF NOT EXISTS cliente (
+                Codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                Cpf TEXT NOT NULL UNIQUE,
+                Nome TEXT,
+                Email TEXT NOT NULL,
+                Telefone TEXT,
+                status TEXT NOT NULL DEFAULT 'ativo',
+                data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        `);
 
-// Criação da tabela de itens do pedido
-db.exec(`
-    CREATE TABLE IF NOT EXISTS pedido_itens (
-        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        pedido_codigo INTEGER NOT NULL,
-        tipo_item TEXT NOT NULL, -- 'medicamento' ou 'produto'
-        item_codigo INTEGER NOT NULL,
-        quantidade INTEGER NOT NULL,
-        FOREIGN KEY (pedido_codigo) REFERENCES pedidos(codigo) ON DELETE CASCADE
-    );
-`);
+        // Criação da tabela de coletores
+        this.db.exec(`
+            CREATE TABLE IF NOT EXISTS coletores (
+                codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome_completo TEXT NOT NULL,
+                cpf TEXT NOT NULL UNIQUE,
+                telefone TEXT NOT NULL UNIQUE,
+                senha TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'ativo',
+                data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        `);
 
-// Criação das tabelas de vendas e itens_venda
-db.exec(`
-    CREATE TABLE IF NOT EXISTS vendas (
-        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        cliente_codigo INTEGER,
-        cliente_cpf TEXT,
-        subtotal REAL NOT NULL,
-        desconto REAL NOT NULL DEFAULT 0,
-        valor_total REAL NOT NULL,
-        data_venda DATETIME DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (cliente_codigo) REFERENCES cliente(Codigo)
-    );
+        // Criação da tabela de pedidos de abastecimento
+        this.db.exec(`
+            CREATE TABLE IF NOT EXISTS pedidos (
+                codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                fornecedor TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pendente', -- 'pendente', 'recebido', 'cancelado'
+                data_pedido DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+        `);
 
-    CREATE TABLE IF NOT EXISTS itens_venda (
-        codigo INTEGER PRIMARY KEY AUTOINCREMENT,
-        venda_codigo INTEGER NOT NULL,
-        tipo_item TEXT NOT NULL,
-        item_codigo INTEGER NOT NULL,
-        nome_item TEXT NOT NULL,
-        quantidade INTEGER NOT NULL,
-        preco_unitario REAL NOT NULL,
-        subtotal REAL NOT NULL,
-        FOREIGN KEY (venda_codigo) REFERENCES vendas(codigo)
-    );
-`);
+        // Criação da tabela de itens do pedido
+        this.db.exec(`
+            CREATE TABLE IF NOT EXISTS pedido_itens (
+                codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                pedido_codigo INTEGER NOT NULL,
+                tipo_item TEXT NOT NULL, -- 'medicamento' ou 'produto'
+                item_codigo INTEGER NOT NULL,
+                quantidade INTEGER NOT NULL,
+                FOREIGN KEY (pedido_codigo) REFERENCES pedidos(codigo) ON DELETE CASCADE
+            );
+        `);
 
-module.exports = db;
+        // Criação das tabelas de vendas e itens_venda
+        this.db.exec(`
+            CREATE TABLE IF NOT EXISTS vendas (
+                codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                cliente_codigo INTEGER,
+                cliente_cpf TEXT,
+                subtotal REAL NOT NULL,
+                desconto REAL NOT NULL DEFAULT 0,
+                valor_total REAL NOT NULL,
+                data_venda DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (cliente_codigo) REFERENCES cliente(Codigo)
+            );
+
+            CREATE TABLE IF NOT EXISTS itens_venda (
+                codigo INTEGER PRIMARY KEY AUTOINCREMENT,
+                venda_codigo INTEGER NOT NULL,
+                tipo_item TEXT NOT NULL,
+                item_codigo INTEGER NOT NULL,
+                nome_item TEXT NOT NULL,
+                quantidade INTEGER NOT NULL,
+                preco_unitario REAL NOT NULL,
+                subtotal REAL NOT NULL,
+                FOREIGN KEY (venda_codigo) REFERENCES vendas(codigo)
+            );
+        `);
+    }
+
+    getConnection() {
+        return this.db;
+    }
+}
+
+const singleton = new DatabaseSingleton();
+
+// Exporta a instância do Singleton com acesso direto ao db (retrocompatível com as outras rotas)
+// e também permite chamar db.getConnection()
+singleton.db.getConnection = () => singleton.getConnection();
+singleton.db.getInstance = () => singleton;
+
+module.exports = singleton.db;
