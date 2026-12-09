@@ -207,60 +207,125 @@
 </div>
 
 <script>
+    // Padrão Facade: centraliza a comunicação HTTP com o endpoint /medicamento
+    class MedicamentoApiFacade {
+        constructor(baseUrl = "/medicamento") {
+            this.baseUrl = baseUrl;
+        }
+
+        async _request(url, options = {}) {
+            const res = await fetch(url, {
+                headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+                ...options
+            });
+
+            let data = null;
+            try {
+                data = await res.json();
+            } catch (_) {
+                data = null;
+            }
+
+            if (!res.ok) {
+                const msg = (data && (data.erro || data.error || data.message)) || "Erro ao processar requisição.";
+                throw new Error(msg);
+            }
+
+            return data;
+        }
+
+        listar() {
+            return this._request(this.baseUrl, { method: "GET" });
+        }
+
+        criar(dados) {
+            return this._request(this.baseUrl, {
+                method: "POST",
+                body: JSON.stringify(dados)
+            });
+        }
+
+        atualizar(codigo, dados) {
+            return this._request(`${this.baseUrl}/${codigo}`, {
+                method: "PUT",
+                body: JSON.stringify(dados)
+            });
+        }
+
+        remover(codigo) {
+            return this._request(`${this.baseUrl}/${codigo}`, {
+                method: "DELETE"
+            });
+        }
+    }
+
+    const apiMedicamentos = new MedicamentoApiFacade("/medicamento");
+    const inputValidade = document.getElementById("med_validade");
     let editandoMedCodigo = null;
+    let cacheMedicamentos = [];
+
+    function obterDataHojeLocal() {
+        const agora = new Date();
+        const ano = agora.getFullYear();
+        const mes = String(agora.getMonth() + 1).padStart(2, "0");
+        const dia = String(agora.getDate()).padStart(2, "0");
+        return `${ano}-${mes}-${dia}`;
+    }
+
+    function sincronizarMinValidade() {
+        inputValidade.min = obterDataHojeLocal();
+    }
 
     document.addEventListener("DOMContentLoaded", () => {
+        sincronizarMinValidade();
         carregarMedicamentos();
     });
 
     const formMed = document.getElementById("form-med");
     formMed.addEventListener("submit", async (e) => {
         e.preventDefault();
+        sincronizarMinValidade();
+
         const dados = {
             nome_comercial: document.getElementById("med_comercial").value,
             nome_generico: document.getElementById("med_generico").value,
             unidade_medida: document.getElementById("med_unidade").value,
-            validade: document.getElementById("med_validade").value,
+            validade: inputValidade.value,
             preco: Number(document.getElementById("med_preco").value),
             quantidade: Number(document.getElementById("med_qtd").value)
         };
 
-        // Endereçado corretamente para o prefixo /medicamento definido no server.js
-        const url = editandoMedCodigo === null ? "/medicamento" : `/medicamento/${editandoMedCodigo}`;
-        const method = editandoMedCodigo === null ? "POST" : "PUT";
+        if (dados.validade < obterDataHojeLocal()) {
+            mostrarAlerta("A data de validade não pode ser anterior à data de hoje.", "error");
+            return;
+        }
 
         try {
-            const res = await fetch(url, {
-                method,
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(dados)
-            });
-            const json = await res.json();
-            if (res.ok) {
-                mostrarAlerta(json.message || "Sucesso!", "success");
-                limparMed();
-                carregarMedicamentos();
-            } else {
-                mostrarAlerta(json.erro || json.error || "Erro ao processar.", "error");
-            }
+            const json = editandoMedCodigo === null
+                ? await apiMedicamentos.criar(dados)
+                : await apiMedicamentos.atualizar(editandoMedCodigo, dados);
+
+            mostrarAlerta(json.message || "Sucesso!", "success");
+            limparMed();
+            carregarMedicamentos();
         } catch (err) {
-            mostrarAlerta("Erro de conexão com o servidor.", "error");
+            mostrarAlerta(err.message || "Erro de conexão com o servidor.", "error");
         }
     });
 
     async function carregarMedicamentos() {
         try {
-            const res = await fetch("/medicamento");
-            const lista = await res.json();
+            const lista = await apiMedicamentos.listar();
+            cacheMedicamentos = Array.isArray(lista) ? lista : [];
             const tbody = document.getElementById("tabela-med");
             tbody.innerHTML = "";
 
-            if (!Array.isArray(lista) || lista.length === 0) {
+            if (cacheMedicamentos.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="8" style="text-align: center;">Nenhum medicamento registado.</td></tr>`;
                 return;
             }
 
-            lista.forEach(m => {
+            cacheMedicamentos.forEach(m => {
                 tbody.innerHTML += `
                     <tr>
                         <td>#${m.codigo}</td>
@@ -272,7 +337,7 @@
                         <td>${m.quantidade}</td>
                         <td>
                             <div class="actions">
-                                <button class="btn-action btn-edit" onclick="prepararEdicaoMed(${m.codigo}, '${m.nome_comercial}', '${m.nome_generico || ''}', '${m.unidade_medida}', '${m.validade}', ${m.preco}, ${m.quantidade})">Editar</button>
+                                <button class="btn-action btn-edit" onclick="prepararEdicaoMed(${m.codigo})">Editar</button>
                                 <button class="btn-action btn-delete" onclick="deletarMed(${m.codigo})">Excluir</button>
                             </div>
                         </td>
@@ -284,18 +349,22 @@
         }
     }
 
-    function prepararEdicaoMed(codigo, comercial, generico, unidade, validade, preco, qtd) {
-        editandoMedCodigo = codigo;
-        document.getElementById("med-form-title").innerText = `Editar Medicamento #${codigo}`;
+    function prepararEdicaoMed(codigo) {
+        const med = cacheMedicamentos.find(item => item.codigo === codigo);
+        if (!med) return;
+
+        sincronizarMinValidade();
+        editandoMedCodigo = med.codigo;
+        document.getElementById("med-form-title").innerText = `Editar Medicamento #${med.codigo}`;
         document.getElementById("med-btn-salvar").innerText = "Atualizar";
         document.getElementById("med-btn-cancelar").style.display = "block";
 
-        document.getElementById("med_comercial").value = comercial;
-        document.getElementById("med_generico").value = generico === 'null' ? '' : generico;
-        document.getElementById("med_unidade").value = unidade;
-        document.getElementById("med_validade").value = validade;
-        document.getElementById("med_preco").value = preco;
-        document.getElementById("med_qtd").value = qtd;
+        document.getElementById("med_comercial").value = med.nome_comercial;
+        document.getElementById("med_generico").value = med.nome_generico || "";
+        document.getElementById("med_unidade").value = med.unidade_medida;
+        inputValidade.value = med.validade;
+        document.getElementById("med_preco").value = med.preco;
+        document.getElementById("med_qtd").value = med.quantidade;
     }
 
     function limparMed() {
@@ -304,17 +373,18 @@
         document.getElementById("med-btn-salvar").innerText = "Salvar";
         document.getElementById("med-btn-cancelar").style.display = "none";
         formMed.reset();
+        sincronizarMinValidade();
         document.getElementById("med_qtd").value = "0";
     }
 
     async function deletarMed(codigo) {
         if (!confirm(`Excluir medicamento #${codigo}?`)) return;
-        const res = await fetch(`/medicamento/${codigo}`, { method: "DELETE" });
-        if (res.ok) {
+        try {
+            await apiMedicamentos.remover(codigo);
             mostrarAlerta("Medicamento removido!", "success");
             carregarMedicamentos();
-        } else {
-            mostrarAlerta("Erro ao excluir.", "error");
+        } catch (err) {
+            mostrarAlerta(err.message || "Erro ao excluir.", "error");
         }
     }
 

@@ -7,20 +7,31 @@ class MedicamentoRepository {
             : database;
     }
 
+    _obterDataHojeLocal() {
+        const agora = new Date();
+        const ano = agora.getFullYear();
+        const mes = String(agora.getMonth() + 1).padStart(2, '0');
+        const dia = String(agora.getDate()).padStart(2, '0');
+        return `${ano}-${mes}-${dia}`;
+    }
+
     validarDados({ nome_comercial, unidade_medida, validade, preco, quantidade }) {
         const precoNumerico = Number(preco);
         const qtdNumerica = Number(quantidade);
+        const hoje = this._obterDataHojeLocal();
+        const validadeVencida = typeof validade === 'string' && validade.trim() !== '' && validade < hoje;
 
         const invalido =
             !nome_comercial ||
             !unidade_medida ||
             !validade ||
+            validadeVencida ||
             isNaN(precoNumerico) ||
             precoNumerico <= 0 ||
             isNaN(qtdNumerica) ||
             qtdNumerica < 0;
 
-        return { invalido, precoNumerico, qtdNumerica };
+        return { invalido, validadeVencida, precoNumerico, qtdNumerica };
     }
 
     criar(dados) {

@@ -6,10 +6,12 @@ router.use(express.json());
 
 // Rota POST: Cadastrar medicamento
 router.post("/", (req, res) => {
-    const { invalido } = medicamentoRepo.validarDados(req.body);
+    const { invalido, validadeVencida } = medicamentoRepo.validarDados(req.body);
     if (invalido) {
         return res.status(400).json({
-            erro: "Campos obrigatórios ausentes, preço ou quantidade inválidos."
+            erro: validadeVencida
+                ? "A data de validade não pode ser anterior à data de hoje."
+                : "Campos obrigatórios ausentes, preço ou quantidade inválidos."
         });
     }
 
@@ -39,11 +41,13 @@ router.get("/", (req, res) => {
 // Rota PUT: Alterar medicamento por código
 router.put("/:codigo", (req, res) => {
     const { codigo } = req.params;
-    const { invalido } = medicamentoRepo.validarDados(req.body);
+    const { invalido, validadeVencida } = medicamentoRepo.validarDados(req.body);
 
     if (invalido) {
         return res.status(400).json({
-            erro: "Campos obrigatórios ausentes, preço ou quantidade inválidos."
+            erro: validadeVencida
+                ? "A data de validade não pode ser anterior à data de hoje."
+                : "Campos obrigatórios ausentes, preço ou quantidade inválidos."
         });
     }
 
