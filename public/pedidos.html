@@ -239,6 +239,114 @@
 </div>
 
 <script>
+    let editandoPedidoCodigo = null;
+    let catalogoMedicamentos = [];
+    let catalogoProdutos = [];
+    let itensCarrinho = [];
+
+    document.addEventListener("DOMContentLoaded", async () => {
+        await carregarCatalogos();
+        renderizarCarrinho();
+    });
+
+    async function carregarCatalogos() {
+        try {
+            const [resMed, resProd] = await Promise.all([
+                fetch("/medicamento"),
+                fetch("/produto")
+            ]);
+            catalogoMedicamentos = resMed.ok ? await resMed.json() : [];
+            catalogoProdutos = resProd.ok ? await resProd.json() : [];
+            atualizarSelectItens();
+        } catch {
+            mostrarAlerta("Erro ao carregar catálogo de medicamentos e produtos.", "error");
+        }
+    }
+
+    function atualizarSelectItens() {
+        const tipo = document.getElementById("item_tipo").value;
+        const select = document.getElementById("item_codigo");
+        select.innerHTML = "";
+
+        const lista = tipo === "medicamento" ? catalogoMedicamentos : catalogoProdutos;
+
+        if (!Array.isArray(lista) || lista.length === 0) {
+            select.innerHTML = `<option value="">Nenhum ${tipo} cadastrado</option>`;
+            return;
+        }
+
+        lista.forEach(item => {
+            const nome = tipo === "medicamento" ? item.nome_comercial : item.nome;
+            const opt = document.createElement("option");
+            opt.value = item.codigo;
+            opt.textContent = `#${item.codigo} - ${nome} (Estoque: ${item.quantidade})`;
+            select.appendChild(opt);
+        });
+    }
+
+    function adicionarItemLista() {
+        const tipo = document.getElementById("item_tipo").value;
+        const codigo = Number(document.getElementById("item_codigo").value);
+        const quantidade = Number(document.getElementById("item_qtd").value);
+
+        if (!codigo) {
+            mostrarAlerta("Selecione um medicamento ou produto válido.", "error");
+            return;
+        }
+
+        if (!Number.isInteger(quantidade) || quantidade <= 0) {
+            mostrarAlerta("A quantidade deve ser um número inteiro maior que zero.", "error");
+            return;
+        }
+
+        const lista = tipo === "medicamento" ? catalogoMedicamentos : catalogoProdutos;
+        const registro = lista.find(i => i.codigo === codigo);
+        const nome = registro ? (tipo === "medicamento" ? registro.nome_comercial : registro.nome) : `Item #${codigo}`;
+
+        const existente = itensCarrinho.find(i => i.tipo === tipo && i.codigo === codigo);
+        if (existente) {
+            existente.quantidade += quantidade;
+        } else {
+            itensCarrinho.push({ tipo, codigo, nome, quantidade });
+        }
+
+        document.getElementById("item_qtd").value = 1;
+        renderizarCarrinho();
+    }
+
+    function removerItemLista(index) {
+        itensCarrinho.splice(index, 1);
+        renderizarCarrinho();
+    }
+
+    function renderizarCarrinho() {
+        const ul = document.getElementById("lista-itens-pedido");
+        ul.innerHTML = "";
+
+        if (itensCarrinho.length === 0) {
+            ul.innerHTML = `<li style="font-size: 0.8rem; color: #64748b; text-align: center; padding: 6px;">Nenhum item adicionado ainda.</li>`;
+            return;
+        }
+
+        itensCarrinho.forEach((item, index) => {
+            const li = document.createElement("li");
+            li.className = "cart-item";
+            const etiqueta = item.tipo === "medicamento" ? "Med" : "Prod";
+            li.innerHTML = `
+                <span><strong>[${etiqueta}]</strong> ${item.nome} — <strong>${item.quantidade} un.</strong></span>
+                <button type="button" onclick="removerItemLista(${index})">Remover</button>
+            `;
+            ul.appendChild(li);
+        });
+    }
+
+    function mostrarAlerta(msg, tipo) {
+        const el = document.getElementById("global-alert");
+        el.innerText = msg;
+        el.className = `alert alert-${tipo}`;
+        el.style.display = "block";
+        setTimeout(() => { el.style.display = "none"; }, 4000);
+    }
 </script>
 </body>
 </html>
