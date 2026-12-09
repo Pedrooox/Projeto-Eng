@@ -246,9 +246,10 @@
 
     document.addEventListener("DOMContentLoaded", async () => {
         await carregarCatalogos();
-        renderizarCarrinho();
+        await carregarPedidos();
     });
 
+    // Busca medicamentos e produtos cadastrados para preencher o <select>
     async function carregarCatalogos() {
         try {
             const [resMed, resProd] = await Promise.all([
@@ -303,6 +304,7 @@
         const registro = lista.find(i => i.codigo === codigo);
         const nome = registro ? (tipo === "medicamento" ? registro.nome_comercial : registro.nome) : `Item #${codigo}`;
 
+        // Se o mesmo item já estiver na lista, soma a quantidade
         const existente = itensCarrinho.find(i => i.tipo === tipo && i.codigo === codigo);
         if (existente) {
             existente.quantidade += quantidade;
@@ -338,6 +340,177 @@
             `;
             ul.appendChild(li);
         });
+    }
+
+    const formPed = document.getElementById("form-ped");
+    formPed.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const fornecedor = document.getElementById("ped_fornecedor").value.trim();
+        if (!fornecedor) {
+            mostrarAlerta("Informe o nome do fornecedor.", "error");
+            return;
+        }
+
+        if (itensCarrinho.length === 0) {
+            mostrarAlerta("Adicione pelo menos um medicamento ou produto ao pedido.", "error");
+            return;
+        }
+
+        const dados = {
+            fornecedor,
+            itens: itensCarrinho.map(({ tipo, codigo, quantidade }) => ({ tipo, codigo, quantidade }))
+        };
+
+        const url = editandoPedidoCodigo === null ? "/pedido" : `/pedido/${editandoPedidoCodigo}`;
+        const method = editandoPedidoCodigo === null ? "POST" : "PUT";
+
+        try {
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dados)
+            });
+            const json = await res.json();
+
+            if (res.ok) {
+                mostrarAlerta(json.message || "Pedido salvo com sucesso!", "success");
+                limparPedido();
+                carregarPedidos();
+            } else {
+                mostrarAlerta(json.erro || "Erro ao processar pedido.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    });
+
+    async function carregarPedidos() {
+        try {
+            const res = await fetch("/pedido");
+            const lista = await res.json();
+            const tbody = document.getElementById("tabela-pedidos");
+            tbody.innerHTML = "";
+
+            if (!Array.isArray(lista) || lista.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center;">Nenhum pedido realizado ainda.</td></tr>`;
+                return;
+            }
+
+            lista.forEach(p => {
+                const tr = document.createElement("tr");
+                const itensHtml = (p.itens || []).map(i =>
+                    `<li>${i.nome_item || `Item #${i.item_codigo}`} (${i.tipo_item}) — <strong>${i.quantidade} un.</strong></li>`
+                ).join("");
+
+                const dataFormatada = p.data_pedido ? new Date(p.data_pedido).toLocaleString("pt-BR") : "-";
+                const acoesHtml = p.status === "pendente"
+                    ? `
+                        <div class="actions">
+                            <button class="btn-action btn-edit">Editar</button>
+                            <button class="btn-action btn-receive">Receber</button>
+                            <button class="btn-action btn-delete">Cancelar</button>
+                        </div>
+                      `
+                    : `<span style="color: #94a3b8; font-size: 0.78rem;">Finalizado</span>`;
+
+                tr.innerHTML = `
+                    <td>#${p.codigo}</td>
+                    <td><strong>${p.fornecedor}</strong></td>
+                    <td><ul class="itens-lista-tabela">${itensHtml}</ul></td>
+                    <td>${dataFormatada}</td>
+                    <td><span class="badge badge-${p.status}">${p.status}</span></td>
+                    <td>${acoesHtml}</td>
+                `;
+
+                if (p.status === "pendente") {
+                    tr.querySelector(".btn-edit").addEventListener("click", () => prepararEdicaoPedido(p));
+                    tr.querySelector(".btn-receive").addEventListener("click", () => receberPedido(p.codigo));
+                    tr.querySelector(".btn-delete").addEventListener("click", () => cancelarPedido(p.codigo));
+                }
+
+                tbody.appendChild(tr);
+            });
+        } catch {
+            document.getElementById("tabela-pedidos").innerHTML = `<tr><td colspan="6" style="text-align: center; color: red;">Erro ao carregar pedidos.</td></tr>`;
+        }
+    }
+
+    function prepararEdicaoPedido(p) {
+        editandoPedidoCodigo = p.codigo;
+        document.getElementById("ped-form-title").innerText = `Editar Pedido #${p.codigo}`;
+        document.getElementById("ped-btn-salvar").innerText = "Atualizar Pedido";
+        document.getElementById("ped-btn-cancelar").style.display = "block";
+
+        document.getElementById("ped_fornecedor").value = p.fornecedor;
+        itensCarrinho = (p.itens || []).map(i => ({
+            tipo: i.tipo_item,
+            codigo: i.item_codigo,
+            nome: i.nome_item || `Item #${i.item_codigo}`,
+            quantidade: i.quantidade
+        }));
+        renderizarCarrinho();
+    }
+
+    function limparPedido() {
+        editandoPedidoCodigo = null;
+        document.getElementById("ped-form-title").innerText = "Novo Pedido de Abastecimento";
+        document.getElementById("ped-btn-salvar").innerText = "Enviar Pedido";
+        document.getElementById("ped-btn-cancelar").style.display = "none";
+        formPed.reset();
+        itensCarrinho = [];
+        renderizarCarrinho();
+    }
+
+    async function receberPedido(codigo) {
+        if (!confirm(`Confirmar recebimento do Pedido #${codigo}? As quantidades serão somadas ao estoque.`)) return;
+
+        try {
+            const res = await fetch(`/pedido/${codigo}/receber`, { method: "PATCH" });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Estoque atualizado!", "success");
+                await carregarCatalogos();
+                await carregarPedidos();
+            } else {
+                mostrarAlerta(json.erro || "Erro ao receber pedido.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    }
+
+    async function cancelarPedido(codigo) {
+        const cpf_gerente = prompt(`Para cancelar o Pedido #${codigo}, informe o CPF do Gerente:`);
+        if (cpf_gerente === null) return;
+
+        const senha_gerente = prompt("Informe a Senha do Gerente:");
+        if (senha_gerente === null) return;
+
+        if (!cpf_gerente.trim() || !senha_gerente.trim()) {
+            mostrarAlerta("CPF e senha do gerente são obrigatórios para cancelar.", "error");
+            return;
+        }
+
+        try {
+            const res = await fetch(`/pedido/${codigo}`, {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    cpf_gerente: cpf_gerente.trim(),
+                    senha_gerente: senha_gerente.trim()
+                })
+            });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Pedido cancelado!", "success");
+                carregarPedidos();
+            } else {
+                mostrarAlerta(json.erro || "Erro ao cancelar pedido.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
     }
 
     function mostrarAlerta(msg, tipo) {
