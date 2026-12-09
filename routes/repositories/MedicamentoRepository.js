@@ -1,5 +1,7 @@
 const db = require('../../db');
 
+const UNIDADES_PERMITIDAS = ['mg', 'g', 'mcg', 'mL', 'L', 'UI', 'comprimido', 'cápsula', 'gota', '%'];
+
 class MedicamentoRepository {
     constructor(database) {
         this.db = typeof database.getConnection === 'function'
@@ -21,9 +23,20 @@ class MedicamentoRepository {
         const hoje = this._obterDataHojeLocal();
         const validadeVencida = typeof validade === 'string' && validade.trim() !== '' && validade < hoje;
 
+        const unidadeTexto = typeof unidade_medida === 'string' ? unidade_medida.trim() : '';
+        const partesUnidade = unidadeTexto.split(/\s+/);
+        const valorUnidade = partesUnidade.length >= 2 ? Number(partesUnidade[0].replace(',', '.')) : NaN;
+        const tipoUnidade = partesUnidade.length >= 2 ? partesUnidade.slice(1).join(' ') : '';
+
+        const unidadeInvalida =
+            !unidadeTexto ||
+            isNaN(valorUnidade) ||
+            valorUnidade <= 0 ||
+            !UNIDADES_PERMITIDAS.includes(tipoUnidade);
+
         const invalido =
             !nome_comercial ||
-            !unidade_medida ||
+            unidadeInvalida ||
             !validade ||
             validadeVencida ||
             isNaN(precoNumerico) ||
@@ -31,7 +44,7 @@ class MedicamentoRepository {
             isNaN(qtdNumerica) ||
             qtdNumerica < 0;
 
-        return { invalido, validadeVencida, precoNumerico, qtdNumerica };
+        return { invalido, validadeVencida, unidadeInvalida, precoNumerico, qtdNumerica };
     }
 
     criar(dados) {
@@ -55,7 +68,7 @@ class MedicamentoRepository {
             codigo: info.lastInsertRowid,
             nome_comercial: dados.nome_comercial,
             nome_generico: dados.nome_generico,
-            unidade_medida: dados.unidade_medida,
+            unidade_medida: dados.unidade_medida.trim(),
             validade: dados.validade,
             preco: precoNumerico,
             quantidade: qtdNumerica
@@ -91,7 +104,7 @@ class MedicamentoRepository {
             codigo: Number(codigo),
             nome_comercial: dados.nome_comercial,
             nome_generico: dados.nome_generico,
-            unidade_medida: dados.unidade_medida,
+            unidade_medida: dados.unidade_medida.trim(),
             validade: dados.validade,
             preco: precoNumerico,
             quantidade: qtdNumerica

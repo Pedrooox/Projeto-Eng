@@ -6,13 +6,16 @@ router.use(express.json());
 
 // Rota POST: Cadastrar medicamento
 router.post("/", (req, res) => {
-    const { invalido, validadeVencida } = medicamentoRepo.validarDados(req.body);
+    const { invalido, validadeVencida, unidadeInvalida } = medicamentoRepo.validarDados(req.body);
     if (invalido) {
-        return res.status(400).json({
-            erro: validadeVencida
-                ? "A data de validade não pode ser anterior à data de hoje."
-                : "Campos obrigatórios ausentes, preço ou quantidade inválidos."
-        });
+        let mensagemErro = "Campos obrigatórios ausentes, preço ou quantidade inválidos.";
+        if (validadeVencida) {
+            mensagemErro = "A data de validade não pode ser anterior à data de hoje.";
+        } else if (unidadeInvalida) {
+            mensagemErro = "Informe uma quantidade válida e selecione uma unidade de medida.";
+        }
+
+        return res.status(400).json({ erro: mensagemErro });
     }
 
     try {
@@ -41,14 +44,17 @@ router.get("/", (req, res) => {
 // Rota PUT: Alterar medicamento por código
 router.put("/:codigo", (req, res) => {
     const { codigo } = req.params;
-    const { invalido, validadeVencida } = medicamentoRepo.validarDados(req.body);
+    const { invalido, validadeVencida, unidadeInvalida } = medicamentoRepo.validarDados(req.body);
 
     if (invalido) {
-        return res.status(400).json({
-            erro: validadeVencida
-                ? "A data de validade não pode ser anterior à data de hoje."
-                : "Campos obrigatórios ausentes, preço ou quantidade inválidos."
-        });
+        let mensagemErro = "Campos obrigatórios ausentes, preço ou quantidade inválidos.";
+        if (validadeVencida) {
+            mensagemErro = "A data de validade não pode ser anterior à data de hoje.";
+        } else if (unidadeInvalida) {
+            mensagemErro = "Informe uma quantidade válida e selecione uma unidade de medida.";
+        }
+
+        return res.status(400).json({ erro: mensagemErro });
     }
 
     try {

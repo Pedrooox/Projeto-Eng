@@ -74,13 +74,28 @@
             margin-bottom: 4px;
         }
 
-        input {
+        input, select {
             width: 100%;
             padding: 8px 12px;
             border: 1px solid var(--border);
             border-radius: 6px;
             box-sizing: border-box;
             font-size: 0.9rem;
+            background-color: #ffffff;
+        }
+
+        .unidade-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .unidade-row input {
+            flex: 1;
+        }
+
+        .unidade-row select {
+            width: 130px;
+            flex-shrink: 0;
         }
 
         .btn-container {
@@ -159,7 +174,22 @@
                 </div>
                 <div class="form-group">
                     <label>Unidade de Medida *</label>
-                    <input type="text" id="med_unidade" required placeholder="Ex: 500mg">
+                    <div class="unidade-row">
+                        <input type="number" id="med_unidade_valor" step="any" min="0.01" required placeholder="Ex: 500">
+                        <select id="med_unidade_tipo" required>
+                            <option value="">Unid.</option>
+                            <option value="mg">mg</option>
+                            <option value="g">g</option>
+                            <option value="mcg">mcg</option>
+                            <option value="mL">mL</option>
+                            <option value="L">L</option>
+                            <option value="UI">UI</option>
+                            <option value="comprimido">comprimido</option>
+                            <option value="cápsula">cápsula</option>
+                            <option value="gota">gota</option>
+                            <option value="%">%</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>Validade *</label>
@@ -259,6 +289,7 @@
         }
     }
 
+    const UNIDADES_VALIDAS = ["mg", "g", "mcg", "mL", "L", "UI", "comprimido", "cápsula", "gota", "%"];
     const apiMedicamentos = new MedicamentoApiFacade("/medicamento");
     const inputValidade = document.getElementById("med_validade");
     let editandoMedCodigo = null;
@@ -276,6 +307,37 @@
         inputValidade.min = obterDataHojeLocal();
     }
 
+    function montarUnidadeMedida() {
+        const valor = Number(document.getElementById("med_unidade_valor").value);
+        const tipo = document.getElementById("med_unidade_tipo").value.trim();
+
+        if (isNaN(valor) || valor <= 0 || !UNIDADES_VALIDAS.includes(tipo)) {
+            return null;
+        }
+
+        return `${valor} ${tipo}`;
+    }
+
+    function separarUnidadeMedida(unidadeCompleta) {
+        if (!unidadeCompleta || typeof unidadeCompleta !== "string") {
+            return { valor: "", tipo: "" };
+        }
+
+        const partes = unidadeCompleta.trim().split(/\s+/);
+        if (partes.length >= 2) {
+            const possivelValor = Number(partes[0].replace(",", "."));
+            const possivelTipo = partes.slice(1).join(" ");
+            if (!isNaN(possivelValor) && UNIDADES_VALIDAS.includes(possivelTipo)) {
+                return { valor: possivelValor, tipo: possivelTipo };
+            }
+        }
+
+        return {
+            valor: "",
+            tipo: UNIDADES_VALIDAS.includes(unidadeCompleta.trim()) ? unidadeCompleta.trim() : ""
+        };
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         sincronizarMinValidade();
         carregarMedicamentos();
@@ -286,10 +348,16 @@
         e.preventDefault();
         sincronizarMinValidade();
 
+        const unidadeMedida = montarUnidadeMedida();
+        if (!unidadeMedida) {
+            mostrarAlerta("Informe uma quantidade válida e selecione uma unidade de medida.", "error");
+            return;
+        }
+
         const dados = {
             nome_comercial: document.getElementById("med_comercial").value,
             nome_generico: document.getElementById("med_generico").value,
-            unidade_medida: document.getElementById("med_unidade").value,
+            unidade_medida: unidadeMedida,
             validade: inputValidade.value,
             preco: Number(document.getElementById("med_preco").value),
             quantidade: Number(document.getElementById("med_qtd").value)
@@ -359,9 +427,11 @@
         document.getElementById("med-btn-salvar").innerText = "Atualizar";
         document.getElementById("med-btn-cancelar").style.display = "block";
 
+        const unid = separarUnidadeMedida(med.unidade_medida);
         document.getElementById("med_comercial").value = med.nome_comercial;
         document.getElementById("med_generico").value = med.nome_generico || "";
-        document.getElementById("med_unidade").value = med.unidade_medida;
+        document.getElementById("med_unidade_valor").value = unid.valor;
+        document.getElementById("med_unidade_tipo").value = unid.tipo;
         inputValidade.value = med.validade;
         document.getElementById("med_preco").value = med.preco;
         document.getElementById("med_qtd").value = med.quantidade;
