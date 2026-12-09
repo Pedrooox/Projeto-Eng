@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmácia - Pedidos de Abastecimento</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --warning: #d97706;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --border: #cbd5e1;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 25px; }
+        header h1 { color: var(--primary); margin-bottom: 5px; }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            font-size: 1.15rem;
+            margin-top: 0;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+
+        input, select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 0.9rem;
+            background-color: #fff;
+        }
+
+        .item-builder {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .item-row-inputs {
+            display: grid;
+            grid-template-columns: 1fr 80px;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .btn-add-item {
+            width: 100%;
+            margin-top: 8px;
+            background-color: #e2e8f0;
+            color: #1e293b;
+            padding: 8px;
+            font-size: 0.85rem;
+        }
+        .btn-add-item:hover { background-color: #cbd5e1; }
+
+        .cart-list {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0 0 0;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 6px 10px;
+            margin-bottom: 6px;
+            font-size: 0.82rem;
+        }
+
+        .cart-item button {
+            flex: unset;
+            background: #fee2e2;
+            color: var(--danger);
+            padding: 3px 8px;
+            font-size: 0.75rem;
+            border-radius: 4px;
+        }
+
+        .btn-container { display: flex; gap: 8px; margin-top: 16px; }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        .btn-secondary { background-color: #64748b; color: white; display: none; }
+
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+        th, td { padding: 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+        th { background-color: #f8fafc; }
+
+        .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .btn-action { padding: 6px 10px; font-size: 0.75rem; border-radius: 4px; flex: unset; }
+        .btn-edit { background-color: #e2e8f0; color: #334155; }
+        .btn-receive { background-color: #dcfce7; color: #166534; }
+        .btn-delete { background-color: #fee2e2; color: var(--danger); }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+        .badge-pendente { background-color: #fef3c7; color: #92400e; }
+        .badge-recebido { background-color: #dcfce7; color: #166534; }
+        .badge-cancelado { background-color: #fee2e2; color: #991b1b; }
+
+        .itens-lista-tabela { margin: 0; padding-left: 16px; font-size: 0.8rem; color: #475569; }
+
+        .alert {
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 0.875rem;
+            display: none;
+        }
+        .alert-success { background-color: #dcfce7; color: #166534; }
+        .alert-error { background-color: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Farmácia - Abastecimento</h1>
+        <p>Pedidos de Atualização de Estoque para Fornecedores</p>
+    </header>
+
+    <div id="global-alert" class="alert"></div>
+
+    <div class="grid-layout">
+        <div class="card">
+            <h2 id="ped-form-title">Novo Pedido de Abastecimento</h2>
+            <form id="form-ped">
+                <div class="form-group">
+                    <label>Fornecedor *</label>
+                    <input type="text" id="ped_fornecedor" required placeholder="Ex: Distribuidora FarmaSul">
+                </div>
+
+                <div class="item-builder">
+                    <label>Adicionar Itens ao Pedido *</label>
+                    <select id="item_tipo" onchange="atualizarSelectItens()">
+                        <option value="medicamento">Medicamento</option>
+                        <option value="produto">Produto</option>
+                    </select>
+
+                    <div class="item-row-inputs">
+                        <select id="item_codigo">
+                            <option value="">Carregando catálogo...</option>
+                        </select>
+                        <input type="number" id="item_qtd" min="1" value="1" placeholder="Qtd">
+                    </div>
+
+                    <button type="button" class="btn-add-item" onclick="adicionarItemLista()">+ Adicionar Item</button>
+                    <ul id="lista-itens-pedido" class="cart-list"></ul>
+                </div>
+
+                <div class="btn-container">
+                    <button type="submit" class="btn-primary" id="ped-btn-salvar">Enviar Pedido</button>
+                    <button type="button" class="btn-secondary" id="ped-btn-cancelar" onclick="limparPedido()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Histórico de Pedidos</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cód.</th>
+                            <th>Fornecedor</th>
+                            <th>Itens Solicitados</th>
+                            <th>Data</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-pedidos">
+                        <tr><td colspan="6" style="text-align: center;">A carregar...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let editandoPedidoCodigo = null;
+    let catalogoMedicamentos = [];
+    let catalogoProdutos = [];
+    let itensCarrinho = [];
+
+    document.addEventListener("DOMContentLoaded", async () => {
+        await carregarCatalogos();
+        await carregarPedidos();
+    });
+
+    // Busca medicamentos e produtos cadastrados para preencher o <select>
+    async function carregarCatalogos() {
+        try {
+            const [resMed, resProd] = await Promise.all([
+                fetch("/medicamento"),
+                fetch("/produto")
+            ]);
+            catalogoMedicamentos = resMed.ok ? await resMed.json() : [];
+            catalogoProdutos = resProd.ok ? await resProd.json() : [];
+            atualizarSelectItens();
+        } catch {
+            mostrarAlerta("Erro ao carregar catálogo de medicamentos e produtos.", "error");
+        }
+    }
+
+    function atualizarSelectItens() {
+        const tipo = document.getElementById("item_tipo").value;
+        const select = document.getElementById("item_codigo");
+        select.innerHTML = "";
+
+        const lista = tipo === "medicamento" ? catalogoMedicamentos : catalogoProdutos;
+
+        if (!Array.isArray(lista) || lista.length === 0) {
+            select.innerHTML = `<option value="">Nenhum ${tipo} cadastrado</option>`;
+            return;
+        }
+
+        lista.forEach(item => {
+            const nome = tipo === "medicamento" ? item.nome_comercial : item.nome;
+            const opt = document.createElement("option");
+            opt.value = item.codigo;
+            opt.textContent = `#${item.codigo} - ${nome} (Estoque: ${item.quantidade})`;
+            select.appendChild(opt);
+        });
+    }
+
+    function adicionarItemLista() {
+        const tipo = document.getElementById("item_tipo").value;
+        const codigo = Number(document.getElementById("item_codigo").value);
+        const quantidade = Number(document.getElementById("item_qtd").value);
+
+        if (!codigo) {
+            mostrarAlerta("Selecione um medicamento ou produto válido.", "error");
+            return;
+        }
+
+        if (!Number.isInteger(quantidade) || quantidade <= 0) {
+            mostrarAlerta("A quantidade deve ser um número inteiro maior que zero.", "error");
+            return;
+        }
+
+        const lista = tipo === "medicamento" ? catalogoMedicamentos : catalogoProdutos;
+        const registro = lista.find(i => i.codigo === codigo);
+        const nome = registro ? (tipo === "medicamento" ? registro.nome_comercial : registro.nome) : `Item #${codigo}`;
+
+        // Se o mesmo item já estiver na lista, soma a quantidade
+        const existente = itensCarrinho.find(i => i.tipo === tipo && i.codigo === codigo);
+        if (existente) {
+            existente.quantidade += quantidade;
+        } else {
+            itensCarrinho.push({ tipo, codigo, nome, quantidade });
+        }
+
+        document.getElementById("item_qtd").value = 1;
+        renderizarCarrinho();
+    }
+
+    function removerItemLista(index) {
+        itensCarrinho.splice(index, 1);
+        renderizarCarrinho();
+    }
+
+    function renderizarCarrinho() {
+        const ul = document.getElementById("lista-itens-pedido");
+        ul.innerHTML = "";
+
+        if (itensCarrinho.length === 0) {
+            ul.innerHTML = `<li style="font-size: 0.8rem; color: #64748b; text-align: center; padding: 6px;">Nenhum item adicionado ainda.</li>`;
+            return;
+        }
+
+        itensCarrinho.forEach((item, index) => {
+            const li = document.createElement("li");
+            li.className = "cart-item";
+            const etiqueta = item.tipo === "medicamento" ? "Med" : "Prod";
+            li.innerHTML = `
+                <span><strong>[${etiqueta}]</strong> ${item.nome} — <strong>${item.quantidade} un.</strong></span>
+                <button type="button" onclick="removerItemLista(${index})">Remover</button>
+            `;
+            ul.appendChild(li);
+        });
+    }
+
+    const formPed = document.getElementById("form-ped");
+    formPed.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const fornecedor = document.getElementById("ped_fornecedor").value.trim();
+        if (!fornecedor) {
+            mostrarAlerta("Informe o nome do fornecedor.", "error");
+            return;
+        }
+
+        if (itensCarrinho.length === 0) {
+            mostrarAlerta("Adicione pelo menos um medicamento ou produto ao pedido.", "error");
+            return;
+        }
+
+        const dados = {
+            fornecedor,
+            itens: itensCarrinho.map(({ tipo, codigo, quantidade }) => ({ tipo, codigo, quantidade }))
+        };
+
+        const url = editandoPedidoCodigo === null ? "/pedido" : `/pedido/${editandoPedidoCodigo}`;
+        const method = editandoPedidoCodigo === null ? "POST" : "PUT";
+
+        try {
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dados)
+            });
+            const json = await res.json();
+
+            if (res.ok) {
+                mostrarAlerta(json.message || "Pedido salvo com sucesso!", "success");
+                limparPedido();
+                carregarPedidos();
+            } else {
+                mostrarAlerta(json.erro || "Erro ao processar pedido.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    });
+
+    async function carregarPedidos() {
+        try {
+            const res = await fetch("/pedido");
+            const lista = await res.json();
+            const tbody = document.getElementById("tabela-pedidos");
+            tbody.innerHTML = "";
+
+            if (!Array.isArray(lista) || lista.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center;">Nenhum pedido realizado ainda.</td></tr>`;
+                return;
+            }
+
+            lista.forEach(p => {
+                const tr = document.createElement("tr");
+                const itensHtml = (p.itens || []).map(i =>
+                    `<li>${i.nome_item || `Item #${i.item_codigo}`} (${i.tipo_item}) — <strong>${i.quantidade} un.</strong></li>`
+                ).join("");
+
+                const dataFormatada = p.data_pedido ? new Date(p.data_pedido).toLocaleString("pt-BR") : "-";
+                const acoesHtml = p.status === "pendente"
+                    ? `
+                        <div class="actions">
+                            <button class="btn-action btn-edit">Editar</button>
+                            <button class="btn-action btn-receive">Receber</button>
+                            <button class="btn-action btn-delete">Cancelar</button>
+                        </div>
+                      `
+                    : `<span style="color: #94a3b8; font-size: 0.78rem;">Finalizado</span>`;
+
+                tr.innerHTML = `
+                    <td>#${p.codigo}</td>
+                    <td><strong>${p.fornecedor}</strong></td>
+                    <td><ul class="itens-lista-tabela">${itensHtml}</ul></td>
+                    <td>${dataFormatada}</td>
+                    <td><span class="badge badge-${p.status}">${p.status}</span></td>
+                    <td>${acoesHtml}</td>
+                `;
+
+                if (p.status === "pendente") {
+                    tr.querySelector(".btn-edit").addEventListener("click", () => prepararEdicaoPedido(p));
+                    tr.querySelector(".btn-receive").addEventListener("click", () => receberPedido(p.codigo));
+                    tr.querySelector(".btn-delete").addEventListener("click", () => cancelarPedido(p.codigo));
+                }
+
+                tbody.appendChild(tr);
+            });
+        } catch {
+            document.getElementById("tabela-pedidos").innerHTML = `<tr><td colspan="6" style="text-align: center; color: red;">Erro ao carregar pedidos.</td></tr>`;
+        }
+    }
+
+    function prepararEdicaoPedido(p) {
+        editandoPedidoCodigo = p.codigo;
+        document.getElementById("ped-form-title").innerText = `Editar Pedido #${p.codigo}`;
+        document.getElementById("ped-btn-salvar").innerText = "Atualizar Pedido";
+        document.getElementById("ped-btn-cancelar").style.display = "block";
+
+        document.getElementById("ped_fornecedor").value = p.fornecedor;
+        itensCarrinho = (p.itens || []).map(i => ({
+            tipo: i.tipo_item,
+            codigo: i.item_codigo,
+            nome: i.nome_item || `Item #${i.item_codigo}`,
+            quantidade: i.quantidade
+        }));
+        renderizarCarrinho();
+    }
+
+    function limparPedido() {
+        editandoPedidoCodigo = null;
+        document.getElementById("ped-form-title").innerText = "Novo Pedido de Abastecimento";
+        document.getElementById("ped-btn-salvar").innerText = "Enviar Pedido";
+        document.getElementById("ped-btn-cancelar").style.display = "none";
+        formPed.reset();
+        itensCarrinho = [];
+        renderizarCarrinho();
+    }
+
+    async function receberPedido(codigo) {
+        if (!confirm(`Confirmar recebimento do Pedido #${codigo}? As quantidades serão somadas ao estoque.`)) return;
+
+        try {
+            const res = await fetch(`/pedido/${codigo}/receber`, { method: "PATCH" });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Estoque atualizado!", "success");
+                await carregarCatalogos();
+                await carregarPedidos();
+            } else {
+                mostrarAlerta(json.erro || "Erro ao receber pedido.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    }
+
+    async function cancelarPedido(codigo) {
+        const cpf_gerente = prompt(`Para cancelar o Pedido #${codigo}, informe o CPF do Gerente:`);
+        if (cpf_gerente === null) return;
+
+        const senha_gerente = prompt("Informe a Senha do Gerente:");
+        if (senha_gerente === null) return;
+
+        if (!cpf_gerente.trim() || !senha_gerente.trim()) {
+            mostrarAlerta("CPF e senha do gerente são obrigatórios para cancelar.", "error");
+            return;
+        }
+
+        try {
+            const res = await fetch(`/pedido/${codigo}`, {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    cpf_gerente: cpf_gerente.trim(),
+                    senha_gerente: senha_gerente.trim()
+                })
+            });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Pedido cancelado!", "success");
+                carregarPedidos();
+            } else {
+                mostrarAlerta(json.erro || "Erro ao cancelar pedido.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    }
+
+    function mostrarAlerta(msg, tipo) {
+        const el = document.getElementById("global-alert");
+        el.innerText = msg;
+        el.className = `alert alert-${tipo}`;
+        el.style.display = "block";
+        setTimeout(() => { el.style.display = "none"; }, 4000);
+    }
+</script>
+</body>
+</html>
