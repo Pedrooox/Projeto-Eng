@@ -221,6 +221,7 @@
 
 <script src="clientes.js"></script>
 <script>
+    const API_CLIENTES = "/cliente";
     let editandoCliCodigo = null;
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -237,7 +238,7 @@
             Telefone: document.getElementById("cli_telefone").value
         };
 
-        const url = editandoCliCodigo === null ? "/clientes" : `/clientes/${editandoCliCodigo}`;
+        const url = editandoCliCodigo === null ? API_CLIENTES : `${API_CLIENTES}/${editandoCliCodigo}`;
         const method = editandoCliCodigo === null ? "POST" : "PUT";
 
         try {
@@ -261,7 +262,7 @@
 
     async function carregarClientes() {
         try {
-            const res = await fetch("/clientes");
+            const res = await fetch(API_CLIENTES);
             const lista = await res.json();
             const tbody = document.getElementById("tabela-cli");
             tbody.innerHTML = "";
@@ -329,7 +330,7 @@
     async function deletarCli(codigo) {
         if (!confirm(`Inativar cliente #${codigo}?`)) return;
         try {
-            const res = await fetch(`/clientes/${codigo}`, { method: "DELETE" });
+            const res = await fetch(`${API_CLIENTES}/${codigo}`, { method: "DELETE" });
             const json = await res.json();
             if (res.ok) {
                 mostrarAlerta(json.message || "Cliente inativado!", "success");
