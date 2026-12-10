@@ -609,6 +609,59 @@
         atualizarResumoFinanceiro();
     }
 
+    function abrirModalResumo(venda, titulo = "Venda Confirmada!") {
+        const dialog = document.getElementById("modal-resumo");
+        document.getElementById("modal-resumo-titulo").textContent = `${titulo} (Venda #${venda.codigo})`;
+
+        const clienteNome = venda.cliente?.nome || venda.cliente_nome || null;
+        const clienteCpf = venda.cliente?.cpf || venda.cliente_cpf || null;
+        const clienteTexto = clienteCpf
+            ? `${clienteNome ? `${clienteNome} — ` : ""}CPF ${clienteCpf}`
+            : "Consumidor não identificado";
+        const dataTexto = venda.data_venda ? new Date(venda.data_venda).toLocaleString("pt-BR") : "-";
+
+        document.getElementById("modal-resumo-meta").textContent = `Cliente: ${clienteTexto} | Data: ${dataTexto}`;
+
+        const ul = document.getElementById("modal-resumo-itens");
+        ul.innerHTML = "";
+        (venda.itens || []).forEach((item) => {
+            const li = document.createElement("li");
+            const desc = document.createElement("span");
+            const tipoTag = item.tipo_item === "medicamento" ? "[Med]" : "[Prod]";
+            desc.textContent = `${tipoTag} ${item.nome_item} (${item.quantidade}x ${formatarMoeda(item.preco_unitario)})`;
+
+            const val = document.createElement("strong");
+            val.textContent = formatarMoeda(item.subtotal);
+
+            li.appendChild(desc);
+            li.appendChild(val);
+            ul.appendChild(li);
+        });
+
+        const totaisBox = document.getElementById("modal-resumo-totais");
+        totaisBox.innerHTML = "";
+
+        const linhas = [
+            { label: "Subtotal", valor: formatarMoeda(venda.subtotal), cls: "summary-line" },
+            { label: "Desconto", valor: `- ${formatarMoeda(venda.desconto)}`, cls: "summary-line discount" },
+            { label: "Valor Total", valor: formatarMoeda(venda.valor_total), cls: "summary-line total" }
+        ];
+
+        linhas.forEach(({ label, valor, cls }) => {
+            const div = document.createElement("div");
+            div.className = cls;
+            const s1 = document.createElement("span");
+            s1.textContent = label;
+            const s2 = document.createElement("strong");
+            s2.textContent = valor;
+            div.appendChild(s1);
+            div.appendChild(s2);
+            totaisBox.appendChild(div);
+        });
+
+        dialog.showModal();
+    }
+
     async function confirmarVenda(e) {
         e.preventDefault();
 
@@ -644,7 +697,10 @@
 
             mostrarAlerta(json.message || "Venda realizada com sucesso!", "success");
             limparVenda();
-            await buscarItens();
+            await Promise.all([buscarItens(), carregarHistoricoVendas()]);
+            if (json.venda) {
+                abrirModalResumo(json.venda, "Venda Confirmada!");
+            }
         } catch {
             mostrarAlerta("Erro de conexão com o servidor.", "error");
         } finally {
@@ -653,8 +709,121 @@
         }
     }
 
+    async function carregarHistoricoVendas() {
+        const tbody = document.getElementById("tabela-vendas");
+        try {
+            const res = await fetch("/venda");
+            const lista = await res.json();
+            tbody.innerHTML = "";
+
+            if (!Array.isArray(lista) || lista.length === 0) {
+                const tr = document.createElement("tr");
+                const td = document.createElement("td");
+                td.colSpan = 8;
+                td.style.textAlign = "center";
+                td.textContent = "Nenhuma venda registrada ainda.";
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            lista.forEach((v) => {
+                const tr = document.createElement("tr");
+
+                const tdCod = document.createElement("td");
+                tdCod.textContent = `#${v.codigo}`;
+
+                const tdCli = document.createElement("td");
+                if (v.cliente_cpf) {
+                    const strong = document.createElement("strong");
+                    strong.textContent = v.cliente_nome || v.cliente_cpf;
+                    tdCli.appendChild(strong);
+                } else {
+                    tdCli.textContent = "Balcão";
+                }
+
+                const tdItens = document.createElement("td");
+                tdItens.textContent = `${v.total_itens} item(ns)`;
+
+                const tdSub = document.createElement("td");
+                tdSub.textContent = formatarMoeda(v.subtotal);
+
+                const tdDesc = document.createElement("td");
+                if (Number(v.desconto) > 0) {
+                    const badge = document.createElement("span");
+                    badge.className = "badge badge-desconto";
+                    badge.textContent = `- ${formatarMoeda(v.desconto)}`;
+                    tdDesc.appendChild(badge);
+                } else {
+                    tdDesc.textContent = "R$ 0,00";
+                }
+
+                const tdTot = document.createElement("td");
+                const strongTot = document.createElement("strong");
+                strongTot.textContent = formatarMoeda(v.valor_total);
+                tdTot.appendChild(strongTot);
+
+                const tdData = document.createElement("td");
+                tdData.textContent = v.data_venda ? new Date(v.data_venda).toLocaleString("pt-BR") : "-";
+
+                const tdAcoes = document.createElement("td");
+                const btnVer = document.createElement("button");
+                btnVer.type = "button";
+                btnVer.className = "btn-action btn-view";
+                btnVer.textContent = "Resumo";
+                btnVer.addEventListener("click", () => visualizarDetalhesVenda(v.codigo));
+                tdAcoes.appendChild(btnVer);
+
+                tr.append(tdCod, tdCli, tdItens, tdSub, tdDesc, tdTot, tdData, tdAcoes);
+                tbody.appendChild(tr);
+            });
+        } catch {
+            tbody.innerHTML = "";
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 8;
+            td.style.cssText = "text-align: center; color: #dc2626;";
+            td.textContent = "Erro ao carregar histórico de vendas.";
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+        }
+    }
+
+    async function visualizarDetalhesVenda(codigo) {
+        try {
+            const res = await fetch(`/venda/${codigo}`);
+            const json = await res.json();
+            if (!res.ok) {
+                mostrarAlerta(json.erro || "Não foi possível carregar os detalhes da venda.", "error");
+                return;
+            }
+            abrirModalResumo(json, "Resumo da Venda");
+        } catch {
+            mostrarAlerta("Erro de conexão ao consultar venda.", "error");
+        }
+    }
+
+    function configurarFallbackModal() {
+        const dialog = document.getElementById("modal-resumo");
+        dialog.addEventListener("close", () => {
+            dialog.returnValue = "";
+        });
+
+        if (!("closedBy" in HTMLDialogElement.prototype)) {
+            const outside = (e) => {
+                const r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            let pressedOutside = false;
+            dialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e); });
+            dialog.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e)) dialog.close(); });
+        }
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         buscarItens();
+        carregarHistoricoVendas();
+        configurarFallbackModal();
 
         document.getElementById("form-venda").addEventListener("submit", confirmarVenda);
 
