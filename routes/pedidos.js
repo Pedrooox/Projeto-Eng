@@ -71,8 +71,8 @@ router.post('/', (req, res) => {
 
         const criarPedido = db.transaction(() => {
             const infoPedido = db.prepare(`
-                INSERT INTO pedidos (fornecedor, status)
-                VALUES (?, 'pendente')
+                INSERT INTO pedidos (fornecedor, status, data_pedido)
+                VALUES (?, 'pendente', datetime('now', '-3 hours'))
             `).run(fornecedorFormatado);
 
             const pedidoCodigo = infoPedido.lastInsertRowid;

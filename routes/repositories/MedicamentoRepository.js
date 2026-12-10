@@ -10,11 +10,7 @@ class MedicamentoRepository {
     }
 
     _obterDataHojeLocal() {
-        const agora = new Date();
-        const ano = agora.getFullYear();
-        const mes = String(agora.getMonth() + 1).padStart(2, '0');
-        const dia = String(agora.getDate()).padStart(2, '0');
-        return `${ano}-${mes}-${dia}`;
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
     }
 
     _formatarCodigoBarras(codigoBarras) {

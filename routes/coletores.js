@@ -156,8 +156,8 @@ router.post('/', (req, res) => {
 
     try {
         const stmt = db.prepare(`
-            INSERT INTO coletores (nome_completo, cpf, telefone, senha, status)
-            VALUES (?, ?, ?, ?, 'ativo')
+            INSERT INTO coletores (nome_completo, cpf, telefone, senha, status, data_cadastro)
+            VALUES (?, ?, ?, ?, 'ativo', datetime('now', '-3 hours'))
         `);
 
         const info = stmt.run(nomeFormatado, cpfFormatado, telefoneFormatado, senhaFormatada);

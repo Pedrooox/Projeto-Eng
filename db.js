@@ -74,7 +74,7 @@ class DatabaseSingleton {
                 telefone TEXT,
                 status TEXT NOT NULL DEFAULT 'ativo',
                 motivo_exclusao TEXT,
-                data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
+                data_cadastro DATETIME DEFAULT (datetime('now', '-3 hours'))
             );
         `);
 
@@ -88,7 +88,7 @@ class DatabaseSingleton {
                 Telefone TEXT NOT NULL,
                 Senha TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'ativo',
-                data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
+                data_cadastro DATETIME DEFAULT (datetime('now', '-3 hours'))
             );
         `);
 
@@ -101,7 +101,7 @@ class DatabaseSingleton {
                 Email TEXT NOT NULL,
                 Telefone TEXT,
                 status TEXT NOT NULL DEFAULT 'ativo',
-                data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
+                data_cadastro DATETIME DEFAULT (datetime('now', '-3 hours'))
             );
         `);
 
@@ -114,7 +114,7 @@ class DatabaseSingleton {
                 telefone TEXT NOT NULL UNIQUE,
                 senha TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'ativo',
-                data_cadastro DATETIME DEFAULT CURRENT_TIMESTAMP
+                data_cadastro DATETIME DEFAULT (datetime('now', '-3 hours'))
             );
         `);
 
@@ -124,7 +124,7 @@ class DatabaseSingleton {
                 codigo INTEGER PRIMARY KEY AUTOINCREMENT,
                 fornecedor TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pendente', -- 'pendente', 'recebido', 'cancelado'
-                data_pedido DATETIME DEFAULT CURRENT_TIMESTAMP
+                data_pedido DATETIME DEFAULT (datetime('now', '-3 hours'))
             );
         `);
 
@@ -149,7 +149,7 @@ class DatabaseSingleton {
                 subtotal REAL NOT NULL,
                 desconto REAL NOT NULL DEFAULT 0,
                 valor_total REAL NOT NULL,
-                data_venda DATETIME DEFAULT CURRENT_TIMESTAMP,
+                data_venda DATETIME DEFAULT (datetime('now', '-3 hours')),
                 FOREIGN KEY (cliente_codigo) REFERENCES cliente(Codigo)
             );
 

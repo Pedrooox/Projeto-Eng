@@ -292,8 +292,8 @@ router.post('/', (req, res) => {
             const valorTotal = Number((subtotalGeral - desconto).toFixed(2));
 
             const vendaInfo = db.prepare(`
-                INSERT INTO vendas (cliente_codigo, cliente_cpf, subtotal, desconto, valor_total)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO vendas (cliente_codigo, cliente_cpf, subtotal, desconto, valor_total, data_venda)
+                VALUES (?, ?, ?, ?, ?, datetime('now', '-3 hours'))
             `).run(
                 clienteAtivo ? clienteAtivo.codigo : null,
                 clienteAtivo ? clienteAtivo.cpf : null,
