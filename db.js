@@ -67,7 +67,6 @@ class DatabaseSingleton {
                 codigo INTEGER PRIMARY KEY AUTOINCREMENT,
                 nome_completo TEXT NOT NULL,
                 cpf TEXT NOT NULL UNIQUE,
-                data_nascimento TEXT NOT NULL,
                 crf TEXT NOT NULL UNIQUE,
                 senha TEXT NOT NULL,
                 email TEXT UNIQUE,

@@ -65,37 +65,7 @@ function validarTelefone(telefone) {
     return true;
 }
 
-function calcularIdade(dataNascimentoStr) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dataNascimentoStr || '').trim());
-    if (!match) return null;
-
-    const ano = Number(match[1]);
-    const mes = Number(match[2]);
-    const dia = Number(match[3]);
-
-    const dataNasc = new Date(Date.UTC(ano, mes - 1, dia));
-    if (
-        dataNasc.getUTCFullYear() !== ano ||
-        dataNasc.getUTCMonth() !== mes - 1 ||
-        dataNasc.getUTCDate() !== dia
-    ) {
-        return null;
-    }
-
-    const hoje = new Date();
-    const hojeUtc = new Date(Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()));
-    if (dataNasc > hojeUtc) return null;
-
-    let idade = hojeUtc.getUTCFullYear() - ano;
-    const mesAtual = hojeUtc.getUTCMonth() + 1;
-    const diaAtual = hojeUtc.getUTCDate();
-    if (mesAtual < mes || (mesAtual === mes && diaAtual < dia)) {
-        idade--;
-    }
-    return idade;
-}
-
-function validarDadosFarmaceutico({ nome_completo, cpf, data_nascimento, crf, telefone, senha }, exigirSenha = true) {
+function validarDadosFarmaceutico({ nome_completo, cpf, crf, telefone, senha }, exigirSenha = true) {
     if (!nome_completo || !String(nome_completo).trim()) {
         return "O campo 'nome_completo' é obrigatório.";
     }
@@ -108,17 +78,6 @@ function validarDadosFarmaceutico({ nome_completo, cpf, data_nascimento, crf, te
     }
     if (!validarCPF(cpf)) {
         return "O campo 'cpf' deve ser um CPF válido com 11 dígitos.";
-    }
-
-    if (!data_nascimento || !String(data_nascimento).trim()) {
-        return "O campo 'data_nascimento' é obrigatório.";
-    }
-    const idade = calcularIdade(data_nascimento);
-    if (idade === null) {
-        return "Data de nascimento inválida.";
-    }
-    if (idade < 18) {
-        return "É necessário ter pelo menos 18 anos para ser cadastrado como farmacêutico.";
     }
 
     if (!crf || !String(crf).trim()) {
@@ -162,10 +121,10 @@ function gerarEmailProfissional(nomeCompleto) {
 
 // Rota POST: Cadastrar Farmacêutico
 router.post(['/', '/farmaceutico'], (req, res) => {
-    const { nome_completo, cpf, data_nascimento, crf, senha, email, telefone } = req.body;
+    const { nome_completo, cpf, crf, senha, email, telefone } = req.body;
 
     const erroValidacao = validarDadosFarmaceutico(
-        { nome_completo, cpf, data_nascimento, crf, telefone, senha },
+        { nome_completo, cpf, crf, telefone, senha },
         true
     );
     if (erroValidacao) {
@@ -174,7 +133,6 @@ router.post(['/', '/farmaceutico'], (req, res) => {
 
     const nomeFormatado = normalizarNome(nome_completo);
     const cpfFormatado = somenteDigitos(cpf);
-    const dataNascFormatada = String(data_nascimento).trim();
     const crfFormatado = String(crf).trim();
     const telefoneFormatado = somenteDigitos(telefone);
     const senhaFormatada = String(senha).trim();
@@ -205,14 +163,13 @@ router.post(['/', '/farmaceutico'], (req, res) => {
 
     try {
         const stmt = db.prepare(`
-            INSERT INTO farmaceuticos (nome_completo, cpf, data_nascimento, crf, senha, email, telefone, status, data_cadastro)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'ativo', datetime('now', '-3 hours'))
+            INSERT INTO farmaceuticos (nome_completo, cpf, crf, senha, email, telefone, status, data_cadastro)
+            VALUES (?, ?, ?, ?, ?, ?, 'ativo', datetime('now', '-3 hours'))
         `);
 
         const info = stmt.run(
             nomeFormatado,
             cpfFormatado,
-            dataNascFormatada,
             crfFormatado,
             senhaFormatada,
             emailFinal,
@@ -225,7 +182,6 @@ router.post(['/', '/farmaceutico'], (req, res) => {
                 codigo: info.lastInsertRowid,
                 nome_completo: nomeFormatado,
                 cpf: cpfFormatado,
-                data_nascimento: dataNascFormatada,
                 crf: crfFormatado,
                 email: emailFinal,
                 telefone: telefoneFormatado,
@@ -243,7 +199,7 @@ router.get(['/', '/farmaceutico'], (req, res) => {
     const { termo, status } = req.query;
 
     try {
-        let query = 'SELECT codigo, nome_completo, cpf, data_nascimento, crf, email, telefone, status, motivo_exclusao, data_cadastro FROM farmaceuticos';
+        let query = 'SELECT codigo, nome_completo, cpf, crf, email, telefone, status, motivo_exclusao, data_cadastro FROM farmaceuticos';
         const params = [];
         const conditions = [];
 
@@ -282,7 +238,7 @@ router.get(['/:codigo', '/farmaceutico/:codigo'], (req, res) => {
 
     try {
         const farmaceutico = db.prepare(`
-            SELECT codigo, nome_completo, cpf, data_nascimento, crf, email, telefone, status, motivo_exclusao, data_cadastro
+            SELECT codigo, nome_completo, cpf, crf, email, telefone, status, motivo_exclusao, data_cadastro
             FROM farmaceuticos
             WHERE codigo = ?
         `).get(codigo);
@@ -301,10 +257,10 @@ router.get(['/:codigo', '/farmaceutico/:codigo'], (req, res) => {
 // Rota PUT: Atualizar dados de um Farmacêutico
 router.put(['/:codigo', '/farmaceutico/:codigo'], (req, res) => {
     const { codigo } = req.params;
-    const { nome_completo, cpf, data_nascimento, crf, senha, email, telefone, status } = req.body;
+    const { nome_completo, cpf, crf, senha, email, telefone, status } = req.body;
 
     const erroValidacao = validarDadosFarmaceutico(
-        { nome_completo, cpf, data_nascimento, crf, telefone, senha },
+        { nome_completo, cpf, crf, telefone, senha },
         false
     );
     if (erroValidacao) {
@@ -319,7 +275,6 @@ router.put(['/:codigo', '/farmaceutico/:codigo'], (req, res) => {
 
         const nomeFormatado = normalizarNome(nome_completo);
         const cpfFormatado = somenteDigitos(cpf);
-        const dataNascFormatada = String(data_nascimento).trim();
         const crfFormatado = String(crf).trim();
         const telefoneFormatado = somenteDigitos(telefone);
 
@@ -339,14 +294,13 @@ router.put(['/:codigo', '/farmaceutico/:codigo'], (req, res) => {
 
         const stmt = db.prepare(`
             UPDATE farmaceuticos
-            SET nome_completo = ?, cpf = ?, data_nascimento = ?, crf = ?, senha = ?, email = ?, telefone = ?, status = ?
+            SET nome_completo = ?, cpf = ?, crf = ?, senha = ?, email = ?, telefone = ?, status = ?
             WHERE codigo = ?
         `);
 
         stmt.run(
             nomeFormatado,
             cpfFormatado,
-            dataNascFormatada,
             crfFormatado,
             senhaFinal,
             emailFinal,
@@ -361,7 +315,6 @@ router.put(['/:codigo', '/farmaceutico/:codigo'], (req, res) => {
                 codigo: Number(codigo),
                 nome_completo: nomeFormatado,
                 cpf: cpfFormatado,
-                data_nascimento: dataNascFormatada,
                 crf: crfFormatado,
                 email: emailFinal,
                 telefone: telefoneFormatado,

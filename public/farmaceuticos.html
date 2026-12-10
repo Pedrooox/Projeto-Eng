@@ -158,10 +158,6 @@
                     <input type="text" id="farm_cpf" required maxlength="11" inputmode="numeric" placeholder="Ex: 12345678900">
                 </div>
                 <div class="form-group">
-                    <label>Data de Nascimento *</label>
-                    <input type="date" id="farm_nascimento" required>
-                </div>
-                <div class="form-group">
                     <label>Registro CRF *</label>
                     <input type="text" id="farm_crf" required placeholder="Ex: CRF-PR 12345">
                 </div>
@@ -213,18 +209,8 @@
     let editandoFarmCodigo = null;
 
     document.addEventListener("DOMContentLoaded", () => {
-        configurarDataMaxima18Anos();
         carregarFarmaceuticos();
     });
-
-    function configurarDataMaxima18Anos() {
-        const hoje = new Date();
-        const maxDate = new Date(hoje.getFullYear() - 18, hoje.getMonth(), hoje.getDate());
-        const yyyy = maxDate.getFullYear();
-        const mm = String(maxDate.getMonth() + 1).padStart(2, "0");
-        const dd = String(maxDate.getDate()).padStart(2, "0");
-        document.getElementById("farm_nascimento").max = `${yyyy}-${mm}-${dd}`;
-    }
 
     function normalizarNome(valor) {
         return String(valor || "").trim().replace(/\s+/g, " ");
@@ -257,27 +243,6 @@
         return d.length === 11 && d[2] === "9" && !/^(\d)\1{10}$/.test(d);
     }
 
-    function idadeValida18Mais(dataNascStr) {
-        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dataNascStr || "").trim());
-        if (!match) return false;
-
-        const ano = Number(match[1]);
-        const mes = Number(match[2]);
-        const dia = Number(match[3]);
-
-        const nasc = new Date(ano, mes - 1, dia);
-        if (nasc.getFullYear() !== ano || nasc.getMonth() !== mes - 1 || nasc.getDate() !== dia) {
-            return false;
-        }
-
-        const hoje = new Date();
-        let idade = hoje.getFullYear() - ano;
-        const m = hoje.getMonth() + 1;
-        const d = hoje.getDate();
-        if (m < mes || (m === mes && d < dia)) idade--;
-        return idade >= 18;
-    }
-
     document.getElementById("farm_nome").addEventListener("input", (e) => {
         e.target.value = e.target.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s]/g, "");
     });
@@ -296,7 +261,6 @@
 
         const nomeLimpo = normalizarNome(document.getElementById("farm_nome").value);
         const cpfLimpo = document.getElementById("farm_cpf").value.replace(/\D/g, "");
-        const nascValor = document.getElementById("farm_nascimento").value;
         const crfValor = document.getElementById("farm_crf").value.trim();
         const emailValor = document.getElementById("farm_email").value.trim();
         const telLimpo = document.getElementById("farm_telefone").value.replace(/\D/g, "");
@@ -310,10 +274,6 @@
             mostrarAlerta("Informe um CPF válido com 11 dígitos.", "error");
             return;
         }
-        if (!idadeValida18Mais(nascValor)) {
-            mostrarAlerta("O farmacêutico deve ter pelo menos 18 anos completos.", "error");
-            return;
-        }
         if (!telefone11DigitosValido(telLimpo)) {
             mostrarAlerta("Informe um telefone com 11 dígitos no padrão com DDD (ex: 44999998888).", "error");
             return;
@@ -322,7 +282,6 @@
         const dados = {
             nome_completo: nomeLimpo,
             cpf: cpfLimpo,
-            data_nascimento: nascValor,
             crf: crfValor,
             email: emailValor,
             telefone: telLimpo,
@@ -396,7 +355,6 @@
 
         document.getElementById("farm_nome").value = f.nome_completo || '';
         document.getElementById("farm_cpf").value = String(f.cpf || '').replace(/\D/g, '').slice(0, 11);
-        document.getElementById("farm_nascimento").value = f.data_nascimento || '';
         document.getElementById("farm_crf").value = f.crf || '';
         document.getElementById("farm_email").value = f.email || '';
         document.getElementById("farm_telefone").value = String(f.telefone || '').replace(/\D/g, '').slice(0, 11);
@@ -414,7 +372,6 @@
         document.getElementById("farm-btn-salvar").innerText = "Salvar";
         document.getElementById("farm-btn-cancelar").style.display = "none";
         formFarm.reset();
-        configurarDataMaxima18Anos();
 
         const senhaInput = document.getElementById("farm_senha");
         senhaInput.required = true;
