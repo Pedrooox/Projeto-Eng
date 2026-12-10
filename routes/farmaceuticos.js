@@ -364,4 +364,12 @@ router.delete(['/:codigo', '/farmaceutico/:codigo'], (req, res) => {
     }
 });
 
+router._helpers = {
+    validarNome,
+    validarCPF,
+    validarTelefone,
+    validarDadosFarmaceutico,
+    gerarEmailProfissional
+};
+
 module.exports = router;
