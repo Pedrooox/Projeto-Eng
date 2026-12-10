@@ -34,10 +34,18 @@ class DatabaseSingleton {
                 marca TEXT,
                 codigo_barras TEXT UNIQUE,
                 unidade_medida TEXT,
+                validade TEXT,
                 preco REAL NOT NULL,
                 quantidade INTEGER NOT NULL DEFAULT 0
             );
         `);
+
+        // Garante coluna validade em bases SQLite já existentes
+        try {
+            this.db.exec(`ALTER TABLE produtos ADD COLUMN validade TEXT;`);
+        } catch (_) {
+            // Coluna já existe
+        }
 
         // Criação da tabela de farmacêuticos
         this.db.exec(`

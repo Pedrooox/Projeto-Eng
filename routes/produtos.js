@@ -4,9 +4,74 @@ const db = require('../db');
 
 router.use(express.json());
 
+const UNIDADES_PRE_SETADAS = [
+    'unidade',
+    'ml',
+    'l',
+    'g',
+    'kg',
+    'pacote',
+    'caixa',
+    'frasco',
+    'kit'
+];
+
+function obterDataHojeLocal() {
+    const agora = new Date();
+    const ano = agora.getFullYear();
+    const mes = String(agora.getMonth() + 1).padStart(2, '0');
+    const dia = String(agora.getDate()).padStart(2, '0');
+    return `${ano}-${mes}-${dia}`;
+}
+
+function validarUnidadeMedida(unidadeRaw) {
+    const texto = unidadeRaw !== undefined && unidadeRaw !== null ? String(unidadeRaw).trim() : '';
+    if (!texto) {
+        return { valida: false, erro: "Selecione uma unidade de medida válida." };
+    }
+
+    const minuscula = texto.toLowerCase();
+    if (UNIDADES_PRE_SETADAS.includes(minuscula)) {
+        return { valida: true, valor: minuscula };
+    }
+
+    // Aceita formato "<quantidade> <unidade_pre_setada>" (ex.: "250 ml", "1 unidade")
+    const partes = texto.split(/\s+/);
+    if (partes.length >= 2) {
+        const qtd = Number(partes[0].replace(',', '.'));
+        const tipo = partes.slice(1).join(' ').toLowerCase();
+        if (!isNaN(qtd) && qtd > 0 && UNIDADES_PRE_SETADAS.includes(tipo)) {
+            return { valida: true, valor: `${qtd} ${tipo}` };
+        }
+    }
+
+    return {
+        valida: false,
+        erro: `Unidade de medida inválida. Escolha uma das opções: ${UNIDADES_PRE_SETADAS.join(', ')}.`
+    };
+}
+
+function validarValidade(validadeRaw) {
+    if (validadeRaw === undefined || validadeRaw === null || String(validadeRaw).trim() === '') {
+        return { valida: true, valor: null };
+    }
+
+    const dataTexto = String(validadeRaw).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataTexto)) {
+        return { valida: false, erro: "Data de validade inválida." };
+    }
+
+    const hoje = obterDataHojeLocal();
+    if (dataTexto < hoje) {
+        return { valida: false, erro: "A data de validade não pode ser anterior à data de hoje." };
+    }
+
+    return { valida: true, valor: dataTexto };
+}
+
 // Rota POST: Cadastrar produto não-medicamento (higiene, cosméticos, perfumaria, etc.)
 router.post('/', (req, res) => {
-    const { nome, categoria, marca, codigo_barras, unidade_medida, preco, quantidade } = req.body;
+    const { nome, categoria, marca, codigo_barras, unidade_medida, validade, preco, quantidade } = req.body || {};
 
     const precoNumerico = Number(preco);
     const qtdNumerica = quantidade !== undefined ? Number(quantidade) : 0;
@@ -15,6 +80,16 @@ router.post('/', (req, res) => {
         return res.status(400).json({
             erro: "Campos obrigatórios ausentes: 'nome' e 'categoria' são obrigatórios."
         });
+    }
+
+    const unidCheck = validarUnidadeMedida(unidade_medida);
+    if (!unidCheck.valida) {
+        return res.status(400).json({ erro: unidCheck.erro });
+    }
+
+    const valCheck = validarValidade(validade);
+    if (!valCheck.valida) {
+        return res.status(400).json({ erro: valCheck.erro });
     }
 
     if (isNaN(precoNumerico) || precoNumerico <= 0) {
@@ -43,8 +118,8 @@ router.post('/', (req, res) => {
 
     try {
         const stmt = db.prepare(`
-            INSERT INTO produtos (nome, categoria, marca, codigo_barras, unidade_medida, preco, quantidade)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO produtos (nome, categoria, marca, codigo_barras, unidade_medida, validade, preco, quantidade)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
         const info = stmt.run(
@@ -52,7 +127,8 @@ router.post('/', (req, res) => {
             categoria.toString().trim(),
             marca ? marca.toString().trim() : null,
             codBarrasFormatado,
-            unidade_medida ? unidade_medida.toString().trim() : 'unidade',
+            unidCheck.valor,
+            valCheck.valor,
             precoNumerico,
             qtdNumerica
         );
@@ -65,7 +141,8 @@ router.post('/', (req, res) => {
                 categoria: categoria.toString().trim(),
                 marca: marca ? marca.toString().trim() : null,
                 codigo_barras: codBarrasFormatado,
-                unidade_medida: unidade_medida ? unidade_medida.toString().trim() : 'unidade',
+                unidade_medida: unidCheck.valor,
+                validade: valCheck.valor,
                 preco: precoNumerico,
                 quantidade: qtdNumerica
             }
@@ -131,7 +208,7 @@ router.get('/:codigo', (req, res) => {
 // Rota PUT: Atualizar produto por código
 router.put('/:codigo', (req, res) => {
     const { codigo } = req.params;
-    const { nome, categoria, marca, codigo_barras, unidade_medida, preco, quantidade } = req.body;
+    const { nome, categoria, marca, codigo_barras, unidade_medida, validade, preco, quantidade } = req.body || {};
 
     const precoNumerico = Number(preco);
     const qtdNumerica = Number(quantidade);
@@ -140,6 +217,16 @@ router.put('/:codigo', (req, res) => {
         return res.status(400).json({
             erro: "Campos obrigatórios ausentes: 'nome' e 'categoria' são obrigatórios."
         });
+    }
+
+    const unidCheck = validarUnidadeMedida(unidade_medida);
+    if (!unidCheck.valida) {
+        return res.status(400).json({ erro: unidCheck.erro });
+    }
+
+    const valCheck = validarValidade(validade);
+    if (!valCheck.valida) {
+        return res.status(400).json({ erro: valCheck.erro });
     }
 
     if (isNaN(precoNumerico) || precoNumerico <= 0) {
@@ -175,7 +262,7 @@ router.put('/:codigo', (req, res) => {
 
         const stmt = db.prepare(`
             UPDATE produtos
-            SET nome = ?, categoria = ?, marca = ?, codigo_barras = ?, unidade_medida = ?, preco = ?, quantidade = ?
+            SET nome = ?, categoria = ?, marca = ?, codigo_barras = ?, unidade_medida = ?, validade = ?, preco = ?, quantidade = ?
             WHERE codigo = ?
         `);
 
@@ -184,7 +271,8 @@ router.put('/:codigo', (req, res) => {
             categoria.toString().trim(),
             marca ? marca.toString().trim() : null,
             codBarrasFormatado,
-            unidade_medida ? unidade_medida.toString().trim() : 'unidade',
+            unidCheck.valor,
+            valCheck.valor,
             precoNumerico,
             qtdNumerica,
             codigo
@@ -198,7 +286,8 @@ router.put('/:codigo', (req, res) => {
                 categoria: categoria.toString().trim(),
                 marca: marca ? marca.toString().trim() : null,
                 codigo_barras: codBarrasFormatado,
-                unidade_medida: unidade_medida ? unidade_medida.toString().trim() : 'unidade',
+                unidade_medida: unidCheck.valor,
+                validade: valCheck.valor,
                 preco: precoNumerico,
                 quantidade: qtdNumerica
             }
@@ -229,4 +318,3 @@ router.delete('/:codigo', (req, res) => {
 });
 
 module.exports = router;
-
