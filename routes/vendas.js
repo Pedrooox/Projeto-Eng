@@ -8,7 +8,7 @@ router.use(express.json());
 function buscarItemCatalogo(tipoItem, codigo) {
     if (tipoItem === 'medicamento') {
         const med = db.prepare(`
-            SELECT codigo, nome_comercial AS nome, nome_generico AS detalhe, unidade_medida, preco, quantidade
+            SELECT codigo, nome_comercial AS nome, nome_generico AS detalhe, codigo_barras, unidade_medida, preco, quantidade
             FROM medicamentos
             WHERE codigo = ?
         `).get(codigo);
@@ -25,20 +25,6 @@ function buscarItemCatalogo(tipoItem, codigo) {
     }
 
     return null;
-}
-
-// Busca produto pelo código de barras
-function buscarProdutoPorCodigoBarras(codigoBarras) {
-    const codigoLimpo = codigoBarras ? codigoBarras.toString().trim() : '';
-    if (!codigoLimpo) return null;
-
-    const prod = db.prepare(`
-        SELECT codigo, nome, marca AS detalhe, codigo_barras, unidade_medida, preco, quantidade
-        FROM produtos
-        WHERE codigo_barras = ?
-    `).get(codigoLimpo);
-
-    return prod ? { tipo_item: 'produto', ...prod } : null;
 }
 
 // Busca cliente ativo pelo CPF (aceita com ou sem pontuação)
@@ -90,28 +76,7 @@ function validarDisponibilidadeItem(tipoItemRaw, codigoRaw, quantidadeRaw) {
     return { item, quantidade };
 }
 
-// Rota GET: Consultar produto por código de barras (/venda/codigo-barras/:codigo)
-router.get('/codigo-barras/:codigo', (req, res) => {
-    const codigoBarras = req.params.codigo ? req.params.codigo.toString().trim() : '';
-
-    if (!codigoBarras) {
-        return res.status(400).json({ erro: "Informe um código de barras válido." });
-    }
-
-    try {
-        const produto = buscarProdutoPorCodigoBarras(codigoBarras);
-        if (!produto) {
-            return res.status(404).json({ erro: `Nenhum produto encontrado com o código de barras '${codigoBarras}'.` });
-        }
-
-        return res.status(200).json(produto);
-    } catch (error) {
-        console.error("Erro ao consultar produto por código de barras:", error);
-        return res.status(500).json({ erro: "Erro interno ao consultar produto por código de barras." });
-    }
-});
-
-// Rota GET: Buscar medicamentos e produtos por código ou nome para adicionar à venda (/venda/itens)
+// Rota GET: Buscar medicamentos e produtos por código, nome ou código de barras (/venda/itens)
 router.get('/itens', (req, res) => {
     const { termo, tipo } = req.query;
     const termoLimpo = termo ? termo.toString().trim() : '';
@@ -122,15 +87,15 @@ router.get('/itens', (req, res) => {
 
         if (!tipoFiltro || tipoFiltro === 'medicamento') {
             let sqlMed = `
-                SELECT 'medicamento' AS tipo_item, codigo, nome_comercial AS nome, nome_generico AS detalhe, unidade_medida, preco, quantidade
+                SELECT 'medicamento' AS tipo_item, codigo, nome_comercial AS nome, nome_generico AS detalhe, codigo_barras, unidade_medida, preco, quantidade
                 FROM medicamentos
             `;
             const paramsMed = [];
 
             if (termoLimpo) {
-                sqlMed += ' WHERE CAST(codigo AS TEXT) = ? OR nome_comercial LIKE ? OR nome_generico LIKE ?';
+                sqlMed += ' WHERE CAST(codigo AS TEXT) = ? OR nome_comercial LIKE ? OR nome_generico LIKE ? OR codigo_barras = ? OR codigo_barras LIKE ?';
                 const like = `%${termoLimpo}%`;
-                paramsMed.push(termoLimpo, like, like);
+                paramsMed.push(termoLimpo, like, like, termoLimpo, like);
             }
 
             sqlMed += ' ORDER BY codigo DESC';
