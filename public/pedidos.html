@@ -95,29 +95,63 @@
             list-style: none;
             padding: 0;
             margin: 10px 0 0 0;
-            max-height: 180px;
+            max-height: 220px;
             overflow-y: auto;
         }
 
         .cart-item {
             display: flex;
-            justify-content: space-between;
-            align-items: center;
+            flex-direction: column;
+            gap: 6px;
             background: #fff;
             border: 1px solid #e2e8f0;
             border-radius: 6px;
-            padding: 6px 10px;
+            padding: 8px 10px;
             margin-bottom: 6px;
             font-size: 0.82rem;
         }
 
+        .cart-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cart-item-controls {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .cart-item-controls input[type="number"] {
+            width: 58px;
+            padding: 3px 6px;
+            font-size: 0.78rem;
+        }
+
         .cart-item button {
             flex: unset;
-            background: #fee2e2;
-            color: var(--danger);
             padding: 3px 8px;
             font-size: 0.75rem;
             border-radius: 4px;
+        }
+
+        .btn-qty-minus {
+            background: #f1f5f9;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+        }
+
+        .btn-qty-retirar {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .btn-qty-remove {
+            background: #fee2e2;
+            color: var(--danger);
         }
 
         .btn-container { display: flex; gap: 8px; margin-top: 16px; }
@@ -186,7 +220,7 @@
             <h2 id="ped-form-title">Novo Pedido de Abastecimento</h2>
             <form id="form-ped">
                 <div class="form-group">
-                    <label>Fornecedor *</label>
+                    <label for="ped_fornecedor">Fornecedor *</label>
                     <input type="text" id="ped_fornecedor" required placeholder="Ex: Distribuidora FarmaSul">
                 </div>
 
@@ -205,7 +239,9 @@
                     </div>
 
                     <button type="button" class="btn-add-item" onclick="adicionarItemLista()">+ Adicionar Item</button>
-                    <ul id="lista-itens-pedido" class="cart-list"></ul>
+                    <ul id="lista-itens-pedido" class="cart-list">
+                        <li style="font-size: 0.8rem; color: #64748b; text-align: center; padding: 6px;">Nenhum item adicionado ainda.</li>
+                    </ul>
                 </div>
 
                 <div class="btn-container">
@@ -316,6 +352,25 @@
         renderizarCarrinho();
     }
 
+    function retirarQuantidadeItem(index, qtdRetirar) {
+        const item = itensCarrinho[index];
+        if (!item) return;
+
+        const qtdNum = Number(qtdRetirar);
+        if (!Number.isInteger(qtdNum) || qtdNum <= 0) {
+            mostrarAlerta("Informe uma quantidade inteira maior que zero para retirar.", "error");
+            return;
+        }
+
+        if (qtdNum >= item.quantidade) {
+            itensCarrinho.splice(index, 1);
+        } else {
+            item.quantidade -= qtdNum;
+        }
+
+        renderizarCarrinho();
+    }
+
     function removerItemLista(index) {
         itensCarrinho.splice(index, 1);
         renderizarCarrinho();
@@ -334,10 +389,42 @@
             const li = document.createElement("li");
             li.className = "cart-item";
             const etiqueta = item.tipo === "medicamento" ? "Med" : "Prod";
-            li.innerHTML = `
-                <span><strong>[${etiqueta}]</strong> ${item.nome} — <strong>${item.quantidade} un.</strong></span>
-                <button type="button" onclick="removerItemLista(${index})">Remover</button>
-            `;
+
+            const headerDiv = document.createElement("div");
+            headerDiv.className = "cart-item-header";
+            headerDiv.innerHTML = `<span><strong>[${etiqueta}]</strong> ${item.nome} — <strong>${item.quantidade} un.</strong></span>`;
+
+            const controlsDiv = document.createElement("div");
+            controlsDiv.className = "cart-item-controls";
+
+            const btnMinusOne = document.createElement("button");
+            btnMinusOne.type = "button";
+            btnMinusOne.className = "btn-qty-minus";
+            btnMinusOne.textContent = "-1";
+            btnMinusOne.title = "Retirar 1 unidade";
+            btnMinusOne.addEventListener("click", () => retirarQuantidadeItem(index, 1));
+
+            const inputRetirar = document.createElement("input");
+            inputRetirar.type = "number";
+            inputRetirar.min = "1";
+            inputRetirar.max = String(item.quantidade);
+            inputRetirar.value = item.quantidade > 1 ? "1" : "1";
+            inputRetirar.setAttribute("aria-label", `Quantidade a retirar de ${item.nome}`);
+
+            const btnRetirar = document.createElement("button");
+            btnRetirar.type = "button";
+            btnRetirar.className = "btn-qty-retirar";
+            btnRetirar.textContent = "Retirar";
+            btnRetirar.addEventListener("click", () => retirarQuantidadeItem(index, inputRetirar.value));
+
+            const btnRemoverTudo = document.createElement("button");
+            btnRemoverTudo.type = "button";
+            btnRemoverTudo.className = "btn-qty-remove";
+            btnRemoverTudo.textContent = "Remover";
+            btnRemoverTudo.addEventListener("click", () => removerItemLista(index));
+
+            controlsDiv.append(btnMinusOne, inputRetirar, btnRetirar, btnRemoverTudo);
+            li.append(headerDiv, controlsDiv);
             ul.appendChild(li);
         });
     }

@@ -2,39 +2,55 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 
-// Função auxiliar para validar se os itens existem no banco 
+router.use(express.json());
+
+// Função auxiliar para validar se os itens existem no banco e consolidar duplicatas
 function validarEPrepararItens(itens) {
     if (!Array.isArray(itens) || itens.length === 0) {
         throw { status: 400, message: "O pedido deve conter uma lista com pelo menos um item." };
     }
 
-    const itensValidados = [];
+    const agrupados = new Map();
 
     for (const item of itens) {
-        const { tipo, codigo, quantidade } = item;
+        const { tipo, codigo, quantidade } = item || {};
+        const qtdNum = Number(quantidade);
+        const codNum = Number(codigo);
 
         if (!['medicamento', 'produto'].includes(tipo)) {
             throw { status: 400, message: "O tipo do item deve ser 'medicamento' ou 'produto'." };
         }
 
-        if (!codigo || !quantidade || Number(quantidade) <= 0 || !Number.isInteger(Number(quantidade))) {
+        if (!Number.isInteger(codNum) || codNum <= 0 || !Number.isInteger(qtdNum) || qtdNum <= 0) {
             throw { status: 400, message: "Cada item deve possuir 'codigo' e 'quantidade' inteira maior que zero." };
         }
 
-        const tabela = tipo === 'medicamento' ? 'medicamentos' : 'produtos';
-        const colunaNome = tipo === 'medicamento' ? 'nome_comercial' : 'nome';
+        const chave = `${tipo}:${codNum}`;
+        const atual = agrupados.get(chave);
+        if (atual) {
+            atual.quantidade += qtdNum;
+        } else {
+            agrupados.set(chave, { tipo, codigo: codNum, quantidade: qtdNum });
+        }
+    }
 
-        const registro = db.prepare(`SELECT codigo, ${colunaNome} AS nome FROM ${tabela} WHERE codigo = ?`).get(codigo);
+    const itensValidados = [];
+
+    for (const entrada of agrupados.values()) {
+        const tabela = entrada.tipo === 'medicamento' ? 'medicamentos' : 'produtos';
+        const colunaNome = entrada.tipo === 'medicamento' ? 'nome_comercial' : 'nome';
+
+        const registro = db.prepare(`SELECT codigo, ${colunaNome} AS nome FROM ${tabela} WHERE codigo = ?`).get(entrada.codigo);
 
         if (!registro) {
-            throw { status: 404, message: `${tipo === 'medicamento' ? 'Medicamento' : 'Produto'} de código ${codigo} não encontrado.` };
+            throw { status: 404, message: `${entrada.tipo === 'medicamento' ? 'Medicamento' : 'Produto'} de código ${entrada.codigo} não encontrado.` };
         }
 
         itensValidados.push({
-            tipo_item: tipo,
-            item_codigo: Number(codigo),
+            tipo_item: entrada.tipo,
+            item_codigo: entrada.codigo,
             nome: registro.nome,
-            quantidade: Number(quantidade)
+            quantidade: entrada.quantidade
         });
     }
 
@@ -43,7 +59,7 @@ function validarEPrepararItens(itens) {
 
 // POST - Registrar novo pedido (/pedido)
 router.post('/', (req, res) => {
-    const { fornecedor, itens } = req.body;
+    const { fornecedor, itens } = req.body || {};
 
     if (!fornecedor || !String(fornecedor).trim()) {
         return res.status(400).json({ erro: "O campo 'fornecedor' é obrigatório." });
@@ -133,7 +149,7 @@ router.get('/', (req, res) => {
 // PUT - Editar fornecedor ou itens de um pedido pendente 
 router.put('/:codigo', (req, res) => {
     const { codigo } = req.params;
-    const { fornecedor, itens } = req.body;
+    const { fornecedor, itens } = req.body || {};
 
     if (!fornecedor || !String(fornecedor).trim()) {
         return res.status(400).json({ erro: "O campo 'fornecedor' é obrigatório." });
@@ -229,10 +245,11 @@ router.patch('/:codigo/receber', (req, res) => {
         return res.status(500).json({ erro: "Erro interno ao confirmar recebimento do pedido." });
     }
 });
+
 // DELETE - Cancelar pedido pendente com confirmação do gerente (/pedido/:codigo)
 router.delete('/:codigo', (req, res) => {
     const { codigo } = req.params;
-    const { cpf_gerente, senha_gerente } = req.body;
+    const { cpf_gerente, senha_gerente } = req.body || {};
 
     if (!cpf_gerente || !senha_gerente) {
         return res.status(400).json({
