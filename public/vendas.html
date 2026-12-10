@@ -287,6 +287,64 @@
         <!-- FORMULÁRIO DE REALIZAR VENDA -->
         <div class="card">
             <h2 id="venda-form-title">Nova Venda</h2>
+            <form id="form-venda" action="/venda" method="POST" aria-labelledby="venda-form-title">
+                <div class="item-builder">
+                    <search>
+                        <label for="busca_item">Buscar Medicamento ou Produto (código ou nome)</label>
+                        <div class="search-row">
+                            <input type="search" id="busca_item" name="termo" placeholder="Ex: Dipirona, Shampoo ou código" autocorrect="off" autocapitalize="none" spellcheck="false">
+                            <button type="button" id="btn-buscar-itens" class="btn-neutral">Buscar</button>
+                        </div>
+                    </search>
+
+                    <div class="item-row-inputs">
+                        <div>
+                            <label for="item_select">Item Disponível *</label>
+                            <select id="item_select" name="item_select">
+                                <option value="">Carregando catálogo...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="item_qtd">Qtd *</label>
+                            <input type="number" id="item_qtd" name="quantidade" min="1" step="1" value="1">
+                        </div>
+                    </div>
+
+                    <button type="button" id="btn-add-item" class="btn-neutral btn-add-item">+ Adicionar ao Carrinho</button>
+                    <ul id="lista-carrinho" class="cart-list">
+                        <li style="font-size: 0.8rem; color: #64748b; text-align: center; padding: 6px;">Nenhum item adicionado ainda.</li>
+                    </ul>
+                </div>
+
+                <div class="form-group">
+                    <label for="cliente_cpf">CPF do Cliente (opcional — 10% de desconto se ativo)</label>
+                    <div class="cpf-row">
+                        <input type="text" id="cliente_cpf" name="cpf_cliente" inputmode="numeric" placeholder="Ex: 12345678900" autocorrect="off" autocapitalize="none" spellcheck="false">
+                        <button type="button" id="btn-verificar-cpf" class="btn-neutral">Aplicar CPF</button>
+                    </div>
+                    <div id="cliente-status" class="client-feedback" aria-live="polite"></div>
+                </div>
+
+                <div class="summary-box">
+                    <div class="summary-line">
+                        <span>Subtotal</span>
+                        <strong id="resumo-subtotal">R$ 0,00</strong>
+                    </div>
+                    <div class="summary-line discount">
+                        <span>Desconto (10%)</span>
+                        <strong id="resumo-desconto">- R$ 0,00</strong>
+                    </div>
+                    <div class="summary-line total">
+                        <span>Valor Total</span>
+                        <span id="resumo-total">R$ 0,00</span>
+                    </div>
+                </div>
+
+                <div class="btn-container">
+                    <button type="submit" class="btn-primary" id="btn-confirmar-venda">Confirmar Venda</button>
+                    <button type="button" class="btn-secondary" id="btn-limpar-venda">Limpar</button>
+                </div>
+            </form>
         </div>
 
         <!-- TABELA DE HISTÓRICO DE VENDAS -->
