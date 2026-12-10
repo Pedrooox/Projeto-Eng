@@ -549,6 +549,42 @@
         });
     }
 
+    async function verificarClientePorCpf() {
+        const cpfInput = document.getElementById("cliente_cpf");
+        const feedback = document.getElementById("cliente-status");
+        const cpf = cpfInput.value.trim();
+
+        if (!cpf) {
+            clienteVinculado = null;
+            feedback.textContent = "";
+            feedback.className = "client-feedback";
+            atualizarResumoFinanceiro();
+            return;
+        }
+
+        try {
+            const res = await fetch(`/venda/cliente/${encodeURIComponent(cpf)}`);
+            const json = await res.json();
+
+            if (res.ok && json.elegivel_desconto) {
+                clienteVinculado = json.cliente;
+                const nomeCli = json.cliente.nome || `CPF ${json.cliente.cpf}`;
+                feedback.textContent = `Cliente ativo: ${nomeCli} — 10% de desconto aplicado!`;
+                feedback.className = "client-feedback ok";
+            } else {
+                clienteVinculado = null;
+                feedback.textContent = json.erro || "Cliente não encontrado ou inativo.";
+                feedback.className = "client-feedback err";
+            }
+        } catch {
+            clienteVinculado = null;
+            feedback.textContent = "Erro ao consultar CPF do cliente.";
+            feedback.className = "client-feedback err";
+        }
+
+        atualizarResumoFinanceiro();
+    }
+
     function atualizarResumoFinanceiro() {
         const subtotal = Number(
             carrinho.reduce((acc, item) => acc + item.preco * item.quantidade, 0).toFixed(2)
@@ -576,6 +612,17 @@
         });
 
         document.getElementById("btn-add-item").addEventListener("click", adicionarAoCarrinho);
+        document.getElementById("btn-verificar-cpf").addEventListener("click", verificarClientePorCpf);
+
+        document.getElementById("cliente_cpf").addEventListener("input", () => {
+            if (clienteVinculado) {
+                clienteVinculado = null;
+                const feedback = document.getElementById("cliente-status");
+                feedback.textContent = "";
+                feedback.className = "client-feedback";
+                atualizarResumoFinanceiro();
+            }
+        });
     });
 </script>
 
