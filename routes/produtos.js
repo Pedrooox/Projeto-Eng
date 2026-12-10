@@ -20,6 +20,22 @@ function obterDataHojeLocal() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 }
 
+function validarCamposTextoProduto(nome, categoria, codBarrasFormatado) {
+    if (!/[A-Za-zÀ-ÿ]/.test(nome.toString().trim())) {
+        return "Nome inválido: o nome deve conter pelo menos uma letra.";
+    }
+
+    if (!/^[A-Za-zÀ-ÿ\s]+$/.test(categoria.toString().trim())) {
+        return "Categoria inválida: a categoria deve conter apenas letras e espaços.";
+    }
+
+    if (codBarrasFormatado && !/^\d+$/.test(codBarrasFormatado)) {
+        return "Código de barras inválido: deve conter apenas dígitos numéricos.";
+    }
+
+    return null;
+}
+
 function validarUnidadeMedida(unidadeRaw) {
     const texto = unidadeRaw !== undefined && unidadeRaw !== null ? String(unidadeRaw).trim() : '';
     if (!texto) {
@@ -78,6 +94,13 @@ router.post('/', (req, res) => {
         });
     }
 
+    const codBarrasFormatado = codigo_barras && codigo_barras.toString().trim() ? codigo_barras.toString().trim() : null;
+
+    const erroTexto = validarCamposTextoProduto(nome, categoria, codBarrasFormatado);
+    if (erroTexto) {
+        return res.status(400).json({ erro: erroTexto });
+    }
+
     const unidCheck = validarUnidadeMedida(unidade_medida);
     if (!unidCheck.valida) {
         return res.status(400).json({ erro: unidCheck.erro });
@@ -99,8 +122,6 @@ router.post('/', (req, res) => {
             erro: "Quantidade inválida: a quantidade deve ser um número maior ou igual a zero."
         });
     }
-
-    const codBarrasFormatado = codigo_barras && codigo_barras.toString().trim() ? codigo_barras.toString().trim() : null;
 
     // Verificar se já existe outro produto com o mesmo código de barras
     if (codBarrasFormatado) {
@@ -215,6 +236,13 @@ router.put('/:codigo', (req, res) => {
         });
     }
 
+    const codBarrasFormatado = codigo_barras && codigo_barras.toString().trim() ? codigo_barras.toString().trim() : null;
+
+    const erroTexto = validarCamposTextoProduto(nome, categoria, codBarrasFormatado);
+    if (erroTexto) {
+        return res.status(400).json({ erro: erroTexto });
+    }
+
     const unidCheck = validarUnidadeMedida(unidade_medida);
     if (!unidCheck.valida) {
         return res.status(400).json({ erro: unidCheck.erro });
@@ -236,8 +264,6 @@ router.put('/:codigo', (req, res) => {
             erro: "Quantidade inválida: a quantidade deve ser um número maior ou igual a zero."
         });
     }
-
-    const codBarrasFormatado = codigo_barras && codigo_barras.toString().trim() ? codigo_barras.toString().trim() : null;
 
     try {
         // Verificar se o produto existe
