@@ -22,23 +22,49 @@
             <form id="form-cli">
                 <div class="linha-campos">
                     <div class="form-group">
-                        <label>CPF *</label>
-                        <input type="text" id="cli_cpf" required placeholder="Ex: 12345678900">
+                        <label for="cli_cpf">CPF (11 dígitos) *</label>
+                        <input
+                            type="text"
+                            id="cli_cpf"
+                            inputmode="numeric"
+                            maxlength="11"
+                            pattern="\d{11}"
+                            required
+                            placeholder="Ex: 12345678900"
+                        >
                     </div>
                     <div class="form-group">
-                        <label>Nome</label>
-                        <input type="text" id="cli_nome" placeholder="Ex: Maria da Silva">
+                        <label for="cli_nome">Nome (somente letras) *</label>
+                        <input
+                            type="text"
+                            id="cli_nome"
+                            required
+                            placeholder="Ex: Maria da Silva"
+                        >
                     </div>
                 </div>
 
                 <div class="linha-campos">
                     <div class="form-group">
-                        <label>E-mail *</label>
-                        <input type="email" id="cli_email" required placeholder="Ex: maria@email.com">
+                        <label for="cli_email">E-mail *</label>
+                        <input
+                            type="email"
+                            id="cli_email"
+                            required
+                            placeholder="Ex: maria@email.com"
+                        >
                     </div>
                     <div class="form-group">
-                        <label>Telefone / WhatsApp</label>
-                        <input type="text" id="cli_telefone" placeholder="Ex: 44999998888">
+                        <label for="cli_telefone">Telefone / WhatsApp (11 dígitos) *</label>
+                        <input
+                            type="text"
+                            id="cli_telefone"
+                            inputmode="numeric"
+                            maxlength="11"
+                            pattern="\d{11}"
+                            required
+                            placeholder="Ex: 44999998888"
+                        >
                     </div>
                 </div>
 
@@ -75,20 +101,86 @@
 <script src="clientes.js"></script>
 <script>
     const API_CLIENTES = "/cliente";
+    const REGEX_SOMENTE_LETRAS = /^[\p{L}\s]+$/u;
+    const REGEX_DIGITOS_IGUAIS = /^(\d)\1+$/;
     let editandoCliCodigo = null;
 
+    function apenasDigitos(valor, maxLen = 11) {
+        return String(valor || "").replace(/\D/g, "").slice(0, maxLen);
+    }
+
+    function apenasLetras(valor) {
+        return String(valor || "").replace(/[^\p{L}\s]/gu, "");
+    }
+
+    function validarFormularioCliente({ cpf, nome, email, telefone, exigirCpf }) {
+        const cpfLimpo = apenasDigitos(cpf, 11);
+        const nomeLimpo = String(nome || "").trim().replace(/\s+/g, " ");
+        const emailLimpo = String(email || "").trim();
+        const teleLimpo = apenasDigitos(telefone, 11);
+
+        if (exigirCpf && (cpfLimpo.length !== 11 || REGEX_DIGITOS_IGUAIS.test(cpfLimpo))) {
+            return "O CPF deve conter exatamente 11 dígitos numéricos válidos.";
+        }
+        if (!nomeLimpo || !REGEX_SOMENTE_LETRAS.test(nomeLimpo)) {
+            return "O Nome é obrigatório e deve conter somente letras.";
+        }
+        if (!emailLimpo) {
+            return "O campo E-mail é obrigatório.";
+        }
+        if (teleLimpo.length !== 11) {
+            return "O Telefone deve conter exatamente 11 dígitos (DDD + número).";
+        }
+        return null;
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
+        const cpfInput = document.getElementById("cli_cpf");
+        const nomeInput = document.getElementById("cli_nome");
+        const telInput = document.getElementById("cli_telefone");
+
+        cpfInput.addEventListener("input", () => {
+            cpfInput.value = apenasDigitos(cpfInput.value, 11);
+        });
+
+        nomeInput.addEventListener("input", () => {
+            nomeInput.value = apenasLetras(nomeInput.value);
+        });
+
+        telInput.addEventListener("input", () => {
+            telInput.value = apenasDigitos(telInput.value, 11);
+        });
+
         carregarClientes();
     });
 
     const formCli = document.getElementById("form-cli");
     formCli.addEventListener("submit", async (e) => {
         e.preventDefault();
+
+        const cpf = apenasDigitos(document.getElementById("cli_cpf").value, 11);
+        const nome = document.getElementById("cli_nome").value.trim().replace(/\s+/g, " ");
+        const email = document.getElementById("cli_email").value.trim();
+        const telefone = apenasDigitos(document.getElementById("cli_telefone").value, 11);
+
+        const erroValidacao = validarFormularioCliente({
+            cpf,
+            nome,
+            email,
+            telefone,
+            exigirCpf: editandoCliCodigo === null
+        });
+
+        if (erroValidacao) {
+            mostrarAlerta(erroValidacao, "error");
+            return;
+        }
+
         const dados = {
-            Cpf: document.getElementById("cli_cpf").value,
-            Nome: document.getElementById("cli_nome").value,
-            Email: document.getElementById("cli_email").value,
-            Telefone: document.getElementById("cli_telefone").value
+            Cpf: cpf,
+            Nome: nome,
+            Email: email,
+            Telefone: telefone
         };
 
         const url = editandoCliCodigo === null ? API_CLIENTES : `${API_CLIENTES}/${editandoCliCodigo}`;
@@ -155,12 +247,12 @@
         document.getElementById("cli-btn-salvar").innerText = "Atualizar";
 
         const cpfInput = document.getElementById("cli_cpf");
-        cpfInput.value = c.cpf || '';
+        cpfInput.value = apenasDigitos(c.cpf || '', 11);
         cpfInput.disabled = true;
 
         document.getElementById("cli_nome").value = c.nome || '';
         document.getElementById("cli_email").value = c.email || '';
-        document.getElementById("cli_telefone").value = c.telefone || '';
+        document.getElementById("cli_telefone").value = apenasDigitos(c.telefone || '', 11);
     }
 
     function cancelarOperacaoCli() {
