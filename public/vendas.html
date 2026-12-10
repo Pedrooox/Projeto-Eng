@@ -350,9 +350,39 @@
         <!-- TABELA DE HISTÓRICO DE VENDAS -->
         <div class="card">
             <h2>Histórico de Vendas</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cód.</th>
+                            <th>Cliente</th>
+                            <th>Itens</th>
+                            <th>Subtotal</th>
+                            <th>Desconto</th>
+                            <th>Total</th>
+                            <th>Data</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-vendas">
+                        <tr><td colspan="8" style="text-align: center;">Carregando vendas...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
+
+<!-- MODAL NATIVO DE CONFIRMAÇÃO E RESUMO DA VENDA -->
+<dialog id="modal-resumo" aria-labelledby="modal-resumo-titulo" closedby="any">
+    <h1 id="modal-resumo-titulo">Resumo da Venda</h1>
+    <div id="modal-resumo-meta" class="modal-meta"></div>
+    <ul id="modal-resumo-itens" class="modal-items"></ul>
+    <div id="modal-resumo-totais" class="summary-box"></div>
+    <form method="dialog" class="modal-actions">
+        <button type="submit" class="btn-primary" autofocus>Fechar</button>
+    </form>
+</dialog>
 
 </body>
 </html>
