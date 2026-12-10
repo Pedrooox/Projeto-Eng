@@ -4,9 +4,67 @@ const db = require('../db');
 
 router.use(express.json());
 
+const DDD_VALIDOS = new Set([
+    '11','12','13','14','15','16','17','18','19',
+    '21','22','24','27','28',
+    '31','32','33','34','35','37','38',
+    '41','42','43','44','45','46','47','48','49',
+    '51','53','54','55',
+    '61','62','63','64','65','66','67','68','69',
+    '71','73','74','75','77','79',
+    '81','82','83','84','85','86','87','88','89',
+    '91','92','93','94','95','96','97','98','99'
+]);
+
 // Remove pontuação para comparar CPF e telefone mesmo com formatações diferentes
 function somenteDigitos(valor) {
     return valor ? valor.toString().replace(/\D/g, '') : '';
+}
+
+function normalizarNome(valor) {
+    return String(valor || '').trim().replace(/\s+/g, ' ');
+}
+
+function validarNomeCompleto(nome) {
+    const limpo = normalizarNome(nome);
+    if (limpo.length < 2) return false;
+    return /^[A-Za-zÀ-ÖØ-öø-ÿ]+(?:\s[A-Za-zÀ-ÖØ-öø-ÿ]+)+$/.test(limpo) ||
+           /^[A-Za-zÀ-ÖØ-öø-ÿ]{2,}$/.test(limpo);
+}
+
+function validarCPF(cpf) {
+    const digitos = somenteDigitos(cpf);
+    if (digitos.length !== 11) return false;
+    if (/^(\d)\1{10}$/.test(digitos)) return false;
+
+    let soma = 0;
+    for (let i = 0; i < 9; i++) {
+        soma += Number(digitos[i]) * (10 - i);
+    }
+    let resto = (soma * 10) % 11;
+    if (resto === 10) resto = 0;
+    if (resto !== Number(digitos[9])) return false;
+
+    soma = 0;
+    for (let i = 0; i < 10; i++) {
+        soma += Number(digitos[i]) * (11 - i);
+    }
+    resto = (soma * 10) % 11;
+    if (resto === 10) resto = 0;
+    return resto === Number(digitos[10]);
+}
+
+function validarTelefone(telefone) {
+    const digitos = somenteDigitos(telefone);
+    if (digitos.length !== 11) return false;
+
+    const ddd = digitos.slice(0, 2);
+    const nonoDigito = digitos[2];
+    if (!DDD_VALIDOS.has(ddd)) return false;
+    if (nonoDigito !== '9') return false;
+    if (/^(\d)\1{10}$/.test(digitos)) return false;
+
+    return true;
 }
 
 // Verifica se já existe outro coletor com o mesmo CPF ou telefone
@@ -46,22 +104,38 @@ function validarCamposColetor(body, exigirSenha = true) {
     if (!nomeValor || !nomeValor.toString().trim()) {
         return { erro: "O campo 'nome_completo' é obrigatório." };
     }
+    if (!validarNomeCompleto(nomeValor)) {
+        return { erro: "O campo 'nome_completo' deve conter apenas letras e espaços (sem números ou símbolos)." };
+    }
+
     if (!cpf || !cpf.toString().trim()) {
         return { erro: "O campo 'cpf' é obrigatório." };
     }
+    if (!validarCPF(cpf)) {
+        return { erro: "O campo 'cpf' deve ser um CPF válido com 11 dígitos." };
+    }
+
     if (!telefone || !telefone.toString().trim()) {
         return { erro: "O campo 'telefone' é obrigatório." };
     }
-    if (exigirSenha && (!senha || !senha.toString().trim())) {
+    if (!validarTelefone(telefone)) {
+        return { erro: "O campo 'telefone' deve conter 11 dígitos no padrão com DDD (ex: 44999998888)." };
+    }
+
+    const senhaTrimmed = senha ? senha.toString().trim() : '';
+    if (exigirSenha && !senhaTrimmed) {
         return { erro: "O campo 'senha' é obrigatório." };
+    }
+    if (senhaTrimmed && senhaTrimmed.length < 4) {
+        return { erro: "O campo 'senha' deve ter pelo menos 4 caracteres." };
     }
 
     return {
         dados: {
-            nomeFormatado: nomeValor.toString().trim(),
+            nomeFormatado: normalizarNome(nomeValor),
             cpfFormatado: cpf.toString().trim(),
             telefoneFormatado: telefone.toString().trim(),
-            senhaFormatada: senha && senha.toString().trim() ? senha.toString().trim() : null
+            senhaFormatada: senhaTrimmed || null
         }
     };
 }
