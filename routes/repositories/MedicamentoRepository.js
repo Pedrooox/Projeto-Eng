@@ -19,11 +19,24 @@ class MedicamentoRepository {
         return limpo ? limpo : null;
     }
 
-    validarDados({ nome_comercial, unidade_medida, validade, preco, quantidade }) {
+    _contemLetra(texto) {
+        return /\p{L}/u.test(String(texto || ''));
+    }
+
+    validarDados({ nome_comercial, nome_generico, codigo_barras, unidade_medida, validade, preco, quantidade }) {
         const precoNumerico = Number(preco);
         const qtdNumerica = Number(quantidade);
         const hoje = this._obterDataHojeLocal();
         const validadeVencida = typeof validade === 'string' && validade.trim() !== '' && validade < hoje;
+
+        const nomeComercialTexto = typeof nome_comercial === 'string' ? nome_comercial.trim() : '';
+        const nomeComercialInvalido = !nomeComercialTexto || !this._contemLetra(nomeComercialTexto);
+
+        const nomeGenericoTexto = typeof nome_generico === 'string' ? nome_generico.trim() : '';
+        const nomeGenericoInvalido = nomeGenericoTexto !== '' && !this._contemLetra(nomeGenericoTexto);
+
+        const cb = this._formatarCodigoBarras(codigo_barras);
+        const codigoBarrasInvalido = cb !== null && !/^\d+$/.test(cb);
 
         const unidadeTexto = typeof unidade_medida === 'string' ? unidade_medida.trim() : '';
         const partesUnidade = unidadeTexto.split(/\s+/);
@@ -37,7 +50,9 @@ class MedicamentoRepository {
             !UNIDADES_PERMITIDAS.includes(tipoUnidade);
 
         const invalido =
-            !nome_comercial ||
+            nomeComercialInvalido ||
+            nomeGenericoInvalido ||
+            codigoBarrasInvalido ||
             unidadeInvalida ||
             !validade ||
             validadeVencida ||
@@ -46,7 +61,32 @@ class MedicamentoRepository {
             isNaN(qtdNumerica) ||
             qtdNumerica < 0;
 
-        return { invalido, validadeVencida, unidadeInvalida, precoNumerico, qtdNumerica };
+        let erro = null;
+        if (nomeComercialInvalido) {
+            erro = "O nome comercial é obrigatório e deve conter pelo menos uma letra.";
+        } else if (nomeGenericoInvalido) {
+            erro = "O nome genérico deve conter pelo menos uma letra quando preenchido.";
+        } else if (codigoBarrasInvalido) {
+            erro = "O código de barras deve conter apenas dígitos numéricos.";
+        } else if (validadeVencida) {
+            erro = "A data de validade não pode ser anterior à data de hoje.";
+        } else if (unidadeInvalida) {
+            erro = "Informe uma quantidade válida e selecione uma unidade de medida.";
+        } else if (invalido) {
+            erro = "Campos obrigatórios ausentes, preço ou quantidade inválidos.";
+        }
+
+        return {
+            invalido,
+            erro,
+            validadeVencida,
+            unidadeInvalida,
+            codigoBarrasInvalido,
+            nomeComercialInvalido,
+            nomeGenericoInvalido,
+            precoNumerico,
+            qtdNumerica
+        };
     }
 
     codigoBarrasDuplicado(codigoBarras, ignorarCodigo = null) {
