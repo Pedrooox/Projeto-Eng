@@ -62,8 +62,8 @@ router.post("/", (req, res) => {
 
     try {
         const stmt = db.prepare(`
-            INSERT INTO cliente (Cpf, Nome, Email, Telefone)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO cliente (Cpf, Nome, Email, Telefone, data_cadastro)
+            VALUES (?, ?, ?, ?, datetime('now', '-3 hours'))
         `);
 
         const result = stmt.run(cpfLimpo, nomeLimpo, emailLimpo, teleLimpo);

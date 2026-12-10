@@ -205,8 +205,8 @@ router.post(['/', '/farmaceutico'], (req, res) => {
 
     try {
         const stmt = db.prepare(`
-            INSERT INTO farmaceuticos (nome_completo, cpf, data_nascimento, crf, senha, email, telefone, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'ativo')
+            INSERT INTO farmaceuticos (nome_completo, cpf, data_nascimento, crf, senha, email, telefone, status, data_cadastro)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'ativo', datetime('now', '-3 hours'))
         `);
 
         const info = stmt.run(
