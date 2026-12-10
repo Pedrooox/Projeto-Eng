@@ -441,6 +441,126 @@
         });
     }
 
+    async function adicionarAoCarrinho() {
+        const selectVal = document.getElementById("item_select").value;
+        const qtdInput = document.getElementById("item_qtd");
+        const quantidade = Number(qtdInput.value);
+
+        if (!selectVal) {
+            mostrarAlerta("Selecione um medicamento ou produto válido.", "error");
+            return;
+        }
+
+        if (!Number.isInteger(quantidade) || quantidade <= 0) {
+            mostrarAlerta("Informe uma quantidade inteira maior que zero.", "error");
+            qtdInput.focus();
+            return;
+        }
+
+        const [tipo_item, codigoStr] = selectVal.split(":");
+        const codigo = Number(codigoStr);
+
+        const existente = carrinho.find((i) => i.tipo_item === tipo_item && i.codigo === codigo);
+        const qtdTotalDesejada = (existente ? existente.quantidade : 0) + quantidade;
+
+        try {
+            const res = await fetch("/venda/validar-item", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ tipo_item, codigo, quantidade: qtdTotalDesejada })
+            });
+            const json = await res.json();
+
+            if (!res.ok || !json.disponivel) {
+                mostrarAlerta(json.erro || "Saldo insuficiente em estoque.", "error");
+                return;
+            }
+
+            if (existente) {
+                existente.quantidade = qtdTotalDesejada;
+                existente.preco = json.item.preco;
+            } else {
+                carrinho.push({
+                    tipo_item,
+                    codigo,
+                    nome: json.item.nome,
+                    preco: json.item.preco,
+                    quantidade: qtdTotalDesejada
+                });
+            }
+
+            qtdInput.value = "1";
+            renderizarCarrinho();
+            atualizarResumoFinanceiro();
+        } catch {
+            mostrarAlerta("Erro de conexão ao validar estoque do item.", "error");
+        }
+    }
+
+    function removerDoCarrinho(index) {
+        carrinho.splice(index, 1);
+        renderizarCarrinho();
+        atualizarResumoFinanceiro();
+    }
+
+    function renderizarCarrinho() {
+        const ul = document.getElementById("lista-carrinho");
+        ul.innerHTML = "";
+
+        if (carrinho.length === 0) {
+            const li = document.createElement("li");
+            li.style.cssText = "font-size: 0.8rem; color: #64748b; text-align: center; padding: 6px;";
+            li.textContent = "Nenhum item adicionado ainda.";
+            ul.appendChild(li);
+            return;
+        }
+
+        carrinho.forEach((item, index) => {
+            const li = document.createElement("li");
+            li.className = "cart-item";
+
+            const info = document.createElement("div");
+            info.className = "cart-item-info";
+
+            const badge = document.createElement("span");
+            badge.className = `badge ${item.tipo_item === "medicamento" ? "badge-med" : "badge-prod"}`;
+            badge.textContent = item.tipo_item === "medicamento" ? "Med" : "Prod";
+
+            const nomeEl = document.createElement("strong");
+            nomeEl.textContent = ` ${item.nome}`;
+
+            const sub = document.createElement("span");
+            sub.className = "cart-item-sub";
+            const subtotalItem = Number((item.preco * item.quantidade).toFixed(2));
+            sub.textContent = `${item.quantidade}x ${formatarMoeda(item.preco)} = ${formatarMoeda(subtotalItem)}`;
+
+            info.appendChild(badge);
+            info.appendChild(nomeEl);
+            info.appendChild(sub);
+
+            const btnRem = document.createElement("button");
+            btnRem.type = "button";
+            btnRem.textContent = "Remover";
+            btnRem.addEventListener("click", () => removerDoCarrinho(index));
+
+            li.appendChild(info);
+            li.appendChild(btnRem);
+            ul.appendChild(li);
+        });
+    }
+
+    function atualizarResumoFinanceiro() {
+        const subtotal = Number(
+            carrinho.reduce((acc, item) => acc + item.preco * item.quantidade, 0).toFixed(2)
+        );
+        const desconto = clienteVinculado ? Number((subtotal * 0.10).toFixed(2)) : 0;
+        const total = Number((subtotal - desconto).toFixed(2));
+
+        document.getElementById("resumo-subtotal").textContent = formatarMoeda(subtotal);
+        document.getElementById("resumo-desconto").textContent = `- ${formatarMoeda(desconto)}`;
+        document.getElementById("resumo-total").textContent = formatarMoeda(total);
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         buscarItens();
 
@@ -454,6 +574,8 @@
                 buscarItens(e.target.value);
             }
         });
+
+        document.getElementById("btn-add-item").addEventListener("click", adicionarAoCarrinho);
     });
 </script>
 
