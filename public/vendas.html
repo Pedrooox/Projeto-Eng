@@ -4,6 +4,274 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Farmácia - Realizar Venda</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --warning: #d97706;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #cbd5e1;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            line-height: 1.45;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 25px; }
+        header h1 { color: var(--primary); margin-bottom: 5px; }
+        header p { margin: 0; color: var(--muted); }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        @media (max-width: 960px) {
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            font-size: 1.15rem;
+            margin-top: 0;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        .form-group { margin-bottom: 14px; }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-sizing: border-box;
+            font: inherit;
+            font-size: 0.9rem;
+            background-color: #fff;
+        }
+
+        input:focus-visible, select:focus-visible, button:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .item-builder {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+
+        .search-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .search-row input { flex: 1; }
+        .search-row button { flex: 0 0 auto; padding: 8px 12px; }
+
+        .item-row-inputs {
+            display: grid;
+            grid-template-columns: 1fr 84px;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .cpf-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .cpf-row input { flex: 1; }
+        .cpf-row button { flex: 0 0 auto; padding: 8px 12px; }
+
+        .client-feedback {
+            margin-top: 6px;
+            font-size: 0.82rem;
+            min-height: 1.2em;
+        }
+        .client-feedback.ok { color: #166534; font-weight: 600; }
+        .client-feedback.err { color: #991b1b; font-weight: 600; }
+
+        .cart-list {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0 0 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+            font-size: 0.82rem;
+        }
+
+        .cart-item-info { flex: 1; }
+        .cart-item-sub { color: var(--muted); font-size: 0.78rem; display: block; }
+
+        .cart-item button {
+            flex: unset;
+            background: #fee2e2;
+            color: var(--danger);
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            border-radius: 4px;
+        }
+
+        .summary-box {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 14px;
+            font-size: 0.9rem;
+        }
+
+        .summary-line {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .summary-line.discount { color: #166534; }
+
+        .summary-line.total {
+            border-top: 1px solid #cbd5e1;
+            padding-top: 8px;
+            margin-top: 8px;
+            margin-bottom: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+        }
+
+        .btn-container { display: flex; gap: 8px; margin-top: 12px; }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-primary { background-color: var(--primary); color: #fff; }
+        .btn-primary:hover:not(:disabled) { background-color: var(--primary-dark); }
+        .btn-secondary { background-color: #64748b; color: #fff; }
+        .btn-neutral { background-color: #e2e8f0; color: #1e293b; font-size: 0.85rem; }
+        .btn-neutral:hover:not(:disabled) { background-color: #cbd5e1; }
+        .btn-add-item { width: 100%; margin-top: 8px; padding: 8px; }
+
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+        th, td { padding: 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+        th { background-color: #f8fafc; }
+
+        .btn-action { padding: 6px 10px; font-size: 0.75rem; border-radius: 4px; flex: unset; }
+        .btn-view { background-color: #e0e7ff; color: #1e40af; }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+        .badge-med { background-color: #dbeafe; color: #1d4ed8; }
+        .badge-prod { background-color: #fef3c7; color: #92400e; }
+        .badge-desconto { background-color: #dcfce7; color: #166534; }
+
+        .alert {
+            padding: 10px 14px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 0.875rem;
+            display: none;
+        }
+        .alert-success { background-color: #dcfce7; color: #166534; }
+        .alert-error { background-color: #fee2e2; color: #991b1b; }
+
+        dialog {
+            border: none;
+            border-radius: 12px;
+            padding: 22px;
+            max-width: 520px;
+            width: calc(100% - 32px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+            color: var(--text);
+        }
+
+        dialog:modal { overscroll-behavior: contain; }
+        dialog::backdrop {
+            background: rgba(15, 23, 42, 0.55);
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
+
+        dialog h1 {
+            font-size: 1.2rem;
+            margin: 0 0 12px 0;
+            color: var(--success);
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        .modal-meta { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
+        .modal-items { list-style: none; padding: 0; margin: 0 0 14px 0; }
+        .modal-items li {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.85rem;
+        }
+        .modal-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+        .modal-actions button { flex: 0 0 auto; padding: 8px 18px; }
+    </style>
 </head>
 <body>
 
