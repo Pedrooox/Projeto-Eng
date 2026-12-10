@@ -165,18 +165,22 @@
             <h2 id="med-form-title">Cadastrar Medicamento</h2>
             <form id="form-med">
                 <div class="form-group">
-                    <label>Nome Comercial *</label>
+                    <label for="med_comercial">Nome Comercial *</label>
                     <input type="text" id="med_comercial" required placeholder="Ex: Tylenol">
                 </div>
                 <div class="form-group">
-                    <label>Nome Genérico</label>
+                    <label for="med_generico">Nome Genérico</label>
                     <input type="text" id="med_generico" placeholder="Ex: Paracetamol">
                 </div>
                 <div class="form-group">
-                    <label>Unidade de Medida *</label>
+                    <label for="med_codigo_barras">Código de Barras</label>
+                    <input type="text" id="med_codigo_barras" inputmode="numeric" placeholder="Ex: 7891020304050">
+                </div>
+                <div class="form-group">
+                    <label for="med_unidade_valor">Unidade de Medida *</label>
                     <div class="unidade-row">
                         <input type="number" id="med_unidade_valor" step="any" min="0.01" required placeholder="Ex: 500">
-                        <select id="med_unidade_tipo" required>
+                        <select id="med_unidade_tipo" required aria-label="Tipo de unidade de medida">
                             <option value="">Unid.</option>
                             <option value="mg">mg</option>
                             <option value="g">g</option>
@@ -192,15 +196,15 @@
                     </div>
                 </div>
                 <div class="form-group">
-                    <label>Validade *</label>
+                    <label for="med_validade">Validade *</label>
                     <input type="date" id="med_validade" required>
                 </div>
                 <div class="form-group">
-                    <label>Preço (R$) *</label>
+                    <label for="med_preco">Preço (R$) *</label>
                     <input type="number" id="med_preco" step="0.01" min="0.01" required placeholder="0.00">
                 </div>
                 <div class="form-group">
-                    <label>Quantidade em Stock *</label>
+                    <label for="med_qtd">Quantidade em Stock *</label>
                     <input type="number" id="med_qtd" min="0" value="0" required>
                 </div>
                 <div class="btn-container">
@@ -220,6 +224,7 @@
                             <th>Cód.</th>
                             <th>Comercial</th>
                             <th>Genérico</th>
+                            <th>Cód. Barras</th>
                             <th>Unid.</th>
                             <th>Validade</th>
                             <th>Preço</th>
@@ -228,7 +233,7 @@
                         </tr>
                     </thead>
                     <tbody id="tabela-med">
-                        <tr><td colspan="8" style="text-align: center;">A carregar...</td></tr>
+                        <tr><td colspan="9" style="text-align: center;">A carregar...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -354,9 +359,12 @@
             return;
         }
 
+        const codigoBarras = document.getElementById("med_codigo_barras").value.trim();
+
         const dados = {
             nome_comercial: document.getElementById("med_comercial").value,
             nome_generico: document.getElementById("med_generico").value,
+            codigo_barras: codigoBarras || null,
             unidade_medida: unidadeMedida,
             validade: inputValidade.value,
             preco: Number(document.getElementById("med_preco").value),
@@ -389,7 +397,7 @@
             tbody.innerHTML = "";
 
             if (cacheMedicamentos.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center;">Nenhum medicamento registado.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="9" style="text-align: center;">Nenhum medicamento registado.</td></tr>`;
                 return;
             }
 
@@ -399,6 +407,7 @@
                         <td>#${m.codigo}</td>
                         <td><strong>${m.nome_comercial}</strong></td>
                         <td>${m.nome_generico || '-'}</td>
+                        <td>${m.codigo_barras || '-'}</td>
                         <td>${m.unidade_medida}</td>
                         <td>${m.validade}</td>
                         <td>R$ ${Number(m.preco).toFixed(2)}</td>
@@ -413,7 +422,7 @@
                 `;
             });
         } catch (err) {
-            document.getElementById("tabela-med").innerHTML = `<tr><td colspan="8" style="text-align: center; color: red;">Erro ao carregar medicamentos.</td></tr>`;
+            document.getElementById("tabela-med").innerHTML = `<tr><td colspan="9" style="text-align: center; color: red;">Erro ao carregar medicamentos.</td></tr>`;
         }
     }
 
@@ -430,6 +439,7 @@
         const unid = separarUnidadeMedida(med.unidade_medida);
         document.getElementById("med_comercial").value = med.nome_comercial;
         document.getElementById("med_generico").value = med.nome_generico || "";
+        document.getElementById("med_codigo_barras").value = med.codigo_barras || "";
         document.getElementById("med_unidade_valor").value = unid.valor;
         document.getElementById("med_unidade_tipo").value = unid.tipo;
         inputValidade.value = med.validade;
