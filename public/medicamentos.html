@@ -173,8 +173,8 @@
                     <input type="text" id="med_generico" placeholder="Ex: Paracetamol">
                 </div>
                 <div class="form-group">
-                    <label for="med_codigo_barras">Código de Barras</label>
-                    <input type="text" id="med_codigo_barras" inputmode="numeric" placeholder="Ex: 7891020304050">
+                    <label for="med_codigo_barras">Código de Barras (somente números)</label>
+                    <input type="text" id="med_codigo_barras" inputmode="numeric" pattern="[0-9]*" placeholder="Ex: 7891020304050">
                 </div>
                 <div class="form-group">
                     <label for="med_unidade_valor">Unidade de Medida *</label>
@@ -346,6 +346,10 @@
     document.addEventListener("DOMContentLoaded", () => {
         sincronizarMinValidade();
         carregarMedicamentos();
+
+        document.getElementById("med_codigo_barras").addEventListener("input", (e) => {
+            e.target.value = e.target.value.replace(/\D/g, "");
+        });
     });
 
     const formMed = document.getElementById("form-med");
@@ -353,17 +357,41 @@
         e.preventDefault();
         sincronizarMinValidade();
 
+        const nomeComercialInput = document.getElementById("med_comercial");
+        const nomeGenericoInput = document.getElementById("med_generico");
+        const codigoBarrasInput = document.getElementById("med_codigo_barras");
+
+        const nomeComercial = nomeComercialInput.value.trim();
+        const nomeGenerico = nomeGenericoInput.value.trim();
+        const codigoBarras = codigoBarrasInput.value.trim();
+
+        if (!nomeComercial || !/\p{L}/u.test(nomeComercial)) {
+            mostrarAlerta("O nome comercial é obrigatório e deve conter pelo menos uma letra.", "error");
+            nomeComercialInput.focus();
+            return;
+        }
+
+        if (nomeGenerico && !/\p{L}/u.test(nomeGenerico)) {
+            mostrarAlerta("O nome genérico deve conter pelo menos uma letra quando preenchido.", "error");
+            nomeGenericoInput.focus();
+            return;
+        }
+
+        if (codigoBarras && !/^\d+$/.test(codigoBarras)) {
+            mostrarAlerta("O código de barras deve conter apenas dígitos numéricos.", "error");
+            codigoBarrasInput.focus();
+            return;
+        }
+
         const unidadeMedida = montarUnidadeMedida();
         if (!unidadeMedida) {
             mostrarAlerta("Informe uma quantidade válida e selecione uma unidade de medida.", "error");
             return;
         }
 
-        const codigoBarras = document.getElementById("med_codigo_barras").value.trim();
-
         const dados = {
-            nome_comercial: document.getElementById("med_comercial").value,
-            nome_generico: document.getElementById("med_generico").value,
+            nome_comercial: nomeComercial,
+            nome_generico: nomeGenerico,
             codigo_barras: codigoBarras || null,
             unidade_medida: unidadeMedida,
             validade: inputValidade.value,
