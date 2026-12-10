@@ -338,5 +338,10 @@ router.delete('/:codigo', (req, res) => {
         return res.status(500).json({ erro: "Erro interno ao remover o produto." });
     }
 });
+router._helpers = {
+    validarCamposTextoProduto,
+    validarUnidadeMedida,
+    validarValidade
+};
 
 module.exports = router;

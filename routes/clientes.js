@@ -184,5 +184,8 @@ router.get("/", (req, res) => {
         return res.status(500).json({ erro: "Erro interno ao buscar lista de clientes." });
     }
 });
+router._helpers = {
+    validarCliente
+};
 
 module.exports = router;
