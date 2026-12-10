@@ -384,5 +384,78 @@
     </form>
 </dialog>
 
+<script>
+    let catalogoItens = [];
+    let carrinho = [];
+    let clienteVinculado = null;
+
+    const formatarMoeda = (valor) =>
+        Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+    function mostrarAlerta(msg, tipo) {
+        const el = document.getElementById("global-alert");
+        el.textContent = msg;
+        el.className = `alert alert-${tipo}`;
+        el.style.display = "block";
+        setTimeout(() => { el.style.display = "none"; }, 4500);
+    }
+
+    async function buscarItens(termo = "") {
+        const select = document.getElementById("item_select");
+        try {
+            const url = termo.trim()
+                ? `/venda/itens?termo=${encodeURIComponent(termo.trim())}`
+                : "/venda/itens";
+            const res = await fetch(url);
+            const lista = res.ok ? await res.json() : [];
+            catalogoItens = Array.isArray(lista) ? lista : [];
+            renderizarSelectItens();
+        } catch {
+            select.innerHTML = "";
+            const opt = document.createElement("option");
+            opt.value = "";
+            opt.textContent = "Erro ao carregar itens";
+            select.appendChild(opt);
+            mostrarAlerta("Erro ao buscar itens no catálogo.", "error");
+        }
+    }
+
+    function renderizarSelectItens() {
+        const select = document.getElementById("item_select");
+        select.innerHTML = "";
+
+        if (catalogoItens.length === 0) {
+            const opt = document.createElement("option");
+            opt.value = "";
+            opt.textContent = "Nenhum medicamento ou produto encontrado";
+            select.appendChild(opt);
+            return;
+        }
+
+        catalogoItens.forEach((item) => {
+            const opt = document.createElement("option");
+            opt.value = `${item.tipo_item}:${item.codigo}`;
+            const tag = item.tipo_item === "medicamento" ? "[Med]" : "[Prod]";
+            opt.textContent = `${tag} #${item.codigo} - ${item.nome} | ${formatarMoeda(item.preco)} (Estoque: ${item.quantidade})`;
+            select.appendChild(opt);
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        buscarItens();
+
+        document.getElementById("btn-buscar-itens").addEventListener("click", () => {
+            buscarItens(document.getElementById("busca_item").value);
+        });
+
+        document.getElementById("busca_item").addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.isComposing) {
+                e.preventDefault();
+                buscarItens(e.target.value);
+            }
+        });
+    });
+</script>
+
 </body>
 </html>
