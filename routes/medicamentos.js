@@ -1,48 +1,28 @@
 const express = require('express');
 const router = express.Router();
-const db = require('../db');
+const medicamentoRepo = require('./repositories/MedicamentoRepository');
 
 router.use(express.json());
 
 // Rota POST: Cadastrar medicamento
 router.post("/", (req, res) => {
-    const { nome_comercial, nome_generico, unidade_medida, validade, preco, quantidade } = req.body;
-    
-    const precoNumerico = Number(preco);
-    const qtdNumerica = Number(quantidade);
+    const { invalido, validadeVencida, unidadeInvalida } = medicamentoRepo.validarDados(req.body);
+    if (invalido) {
+        let mensagemErro = "Campos obrigatórios ausentes, preço ou quantidade inválidos.";
+        if (validadeVencida) {
+            mensagemErro = "A data de validade não pode ser anterior à data de hoje.";
+        } else if (unidadeInvalida) {
+            mensagemErro = "Informe uma quantidade válida e selecione uma unidade de medida.";
+        }
 
-    if (!nome_comercial || !unidade_medida || !validade || isNaN(precoNumerico) || precoNumerico <= 0 || isNaN(qtdNumerica) || qtdNumerica < 0) {
-        return res.status(400).json({
-            erro: "Campos obrigatórios ausentes, preço ou quantidade inválidos."
-        });
+        return res.status(400).json({ erro: mensagemErro });
     }
 
     try {
-        const stmt = db.prepare(`
-            INSERT INTO medicamentos (nome_comercial, nome_generico, unidade_medida, validade, preco, quantidade)
-            VALUES (?, ?, ?, ?, ?, ?)
-        `);
-
-        const info = stmt.run(
-            nome_comercial.trim(),
-            nome_generico ? nome_generico.trim() : null,
-            unidade_medida.trim(),
-            validade,
-            precoNumerico,
-            qtdNumerica
-        );
-
+        const medicamento = medicamentoRepo.criar(req.body);
         return res.status(201).json({
             message: "Medicamento cadastrado com sucesso!",
-            medicamento: {
-                codigo: info.lastInsertRowid,
-                nome_comercial,
-                nome_generico,
-                unidade_medida,
-                validade,
-                preco: precoNumerico,
-                quantidade: qtdNumerica
-            }
+            medicamento
         });
     } catch (error) {
         console.error("Erro ao inserir medicamento:", error);
@@ -53,7 +33,7 @@ router.post("/", (req, res) => {
 // Rota GET: Listar catálogo de medicamentos
 router.get("/", (req, res) => {
     try {
-        const medicamentos = db.prepare('SELECT * FROM medicamentos ORDER BY codigo DESC').all();
+        const medicamentos = medicamentoRepo.listarTodos();
         return res.status(200).json(medicamentos);
     } catch (error) {
         console.error("Erro ao buscar medicamentos:", error);
@@ -64,51 +44,28 @@ router.get("/", (req, res) => {
 // Rota PUT: Alterar medicamento por código
 router.put("/:codigo", (req, res) => {
     const { codigo } = req.params;
-    const { nome_comercial, nome_generico, unidade_medida, validade, preco, quantidade } = req.body; 
-    
-    const precoNumerico = Number(preco);
-    const qtdNumerica = Number(quantidade);
+    const { invalido, validadeVencida, unidadeInvalida } = medicamentoRepo.validarDados(req.body);
 
-    if (!nome_comercial || !unidade_medida || !validade || isNaN(precoNumerico) || precoNumerico <= 0 || isNaN(qtdNumerica) || qtdNumerica < 0) {
-        return res.status(400).json({
-            erro: "Campos obrigatórios ausentes, preço ou quantidade inválidos."
-        });
+    if (invalido) {
+        let mensagemErro = "Campos obrigatórios ausentes, preço ou quantidade inválidos.";
+        if (validadeVencida) {
+            mensagemErro = "A data de validade não pode ser anterior à data de hoje.";
+        } else if (unidadeInvalida) {
+            mensagemErro = "Informe uma quantidade válida e selecione uma unidade de medida.";
+        }
+
+        return res.status(400).json({ erro: mensagemErro });
     }
 
     try {
-        const stmt = db.prepare(`
-            UPDATE medicamentos 
-            SET nome_comercial = ?, nome_generico = ?, unidade_medida = ?, validade = ?, preco = ?, quantidade = ?
-            WHERE codigo = ?
-        `);
-        
-        const info = stmt.run(
-            nome_comercial.trim(),
-            nome_generico ? nome_generico.trim() : null,
-            unidade_medida.trim(),
-            validade,
-            precoNumerico,
-            qtdNumerica,
-            codigo
-        );
-
-        if (info.changes === 0) {
-            return res.status(404).json({ 
-                erro: "Medicamento não encontrado." 
-            });
+        const medicamento = medicamentoRepo.atualizar(codigo, req.body);
+        if (!medicamento) {
+            return res.status(404).json({ erro: "Medicamento não encontrado." });
         }
-    
+
         return res.status(200).json({
             message: "Medicamento alterado com sucesso!",
-            medicamento: {
-                codigo: Number(codigo),
-                nome_comercial,
-                nome_generico,
-                unidade_medida,
-                validade,
-                preco: precoNumerico,
-                quantidade: qtdNumerica
-            }
+            medicamento
         });
     } catch (error) {
         console.error("Erro ao atualizar medicamento:", error);
@@ -121,10 +78,8 @@ router.delete("/:codigo", (req, res) => {
     const { codigo } = req.params;
 
     try {
-        const stmt = db.prepare('DELETE FROM medicamentos WHERE codigo = ?');
-        const info = stmt.run(codigo);
-
-        if (info.changes === 0) {
+        const removido = medicamentoRepo.remover(codigo);
+        if (!removido) {
             return res.status(404).json({ erro: "Medicamento não encontrado." });
         }
 
