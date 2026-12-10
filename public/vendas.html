@@ -90,12 +90,6 @@
             margin-bottom: 14px;
         }
 
-        .barcode-box {
-            margin-bottom: 10px;
-            padding-bottom: 10px;
-            border-bottom: 1px dashed #cbd5e1;
-        }
-
         .search-row {
             display: flex;
             gap: 8px;
@@ -295,18 +289,10 @@
             <h2 id="venda-form-title">Nova Venda</h2>
             <form id="form-venda" action="/venda" method="POST" aria-labelledby="venda-form-title">
                 <div class="item-builder">
-                    <div class="barcode-box">
-                        <label for="codigo_barras">Adicionar Produto por Código de Barras (Enter)</label>
-                        <div class="search-row" style="margin-bottom: 0;">
-                            <input type="text" id="codigo_barras" name="codigo_barras" inputmode="numeric" placeholder="Bipe ou digite o código de barras" autocorrect="off" autocapitalize="none" spellcheck="false">
-                            <button type="button" id="btn-add-barcode" class="btn-neutral">Bipar</button>
-                        </div>
-                    </div>
-
                     <search>
-                        <label for="busca_item">Buscar Medicamento ou Produto (código ou nome)</label>
+                        <label for="busca_item">Buscar Medicamento ou Produto (código, nome ou código de barras)</label>
                         <div class="search-row">
-                            <input type="search" id="busca_item" name="termo" placeholder="Ex: Dipirona, Shampoo ou código" autocorrect="off" autocapitalize="none" spellcheck="false">
+                            <input type="search" id="busca_item" name="termo" placeholder="Ex: Dipirona, Shampoo, código ou código de barras" autocorrect="off" autocapitalize="none" spellcheck="false">
                             <button type="button" id="btn-buscar-itens" class="btn-neutral">Buscar</button>
                         </div>
                     </search>
@@ -488,45 +474,6 @@
         renderizarCarrinho();
         atualizarResumoFinanceiro();
         return true;
-    }
-
-    async function adicionarPorCodigoBarras() {
-        const inputCb = document.getElementById("codigo_barras");
-        const qtdInput = document.getElementById("item_qtd");
-        const codigoBarras = inputCb.value.trim();
-        const quantidade = Number(qtdInput.value);
-
-        if (!codigoBarras) {
-            mostrarAlerta("Digite ou bipe um código de barras.", "error");
-            inputCb.focus();
-            return;
-        }
-
-        if (!Number.isInteger(quantidade) || quantidade <= 0) {
-            mostrarAlerta("Informe uma quantidade inteira maior que zero.", "error");
-            qtdInput.focus();
-            return;
-        }
-
-        try {
-            const res = await fetch(`/venda/codigo-barras/${encodeURIComponent(codigoBarras)}`);
-            const json = await res.json();
-
-            if (!res.ok) {
-                mostrarAlerta(json.erro || "Produto não encontrado para o código de barras.", "error");
-                inputCb.select();
-                return;
-            }
-
-            const adicionou = await adicionarItemValidado("produto", Number(json.codigo), quantidade);
-            if (adicionou) {
-                inputCb.value = "";
-                qtdInput.value = "1";
-                inputCb.focus();
-            }
-        } catch {
-            mostrarAlerta("Erro de conexão ao consultar código de barras.", "error");
-        }
     }
 
     async function adicionarAoCarrinho() {
@@ -887,15 +834,6 @@
         configurarFallbackModal();
 
         document.getElementById("form-venda").addEventListener("submit", confirmarVenda);
-
-        document.getElementById("codigo_barras").addEventListener("keydown", (e) => {
-            if (e.key === "Enter" && !e.isComposing) {
-                e.preventDefault();
-                adicionarPorCodigoBarras();
-            }
-        });
-
-        document.getElementById("btn-add-barcode").addEventListener("click", adicionarPorCodigoBarras);
 
         document.getElementById("btn-buscar-itens").addEventListener("click", () => {
             buscarItens(document.getElementById("busca_item").value);
