@@ -2,19 +2,63 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 
+const REGEX_SOMENTE_LETRAS = /^[\p{L}\s]+$/u;
+const REGEX_DIGITOS_IGUAIS = /^(\d)\1+$/;
+
+function validarCliente({ cpf, nome, email, telefone, exigirCpf = true }) {
+    const cpfLimpo = cpf !== undefined && cpf !== null ? String(cpf).replace(/\D/g, '') : '';
+    const nomeLimpo = nome !== undefined && nome !== null ? String(nome).trim().replace(/\s+/g, ' ') : '';
+    const emailLimpo = email !== undefined && email !== null ? String(email).trim() : '';
+    const teleLimpo = telefone !== undefined && telefone !== null ? String(telefone).replace(/\D/g, '') : '';
+
+    if (exigirCpf) {
+        if (!cpfLimpo) {
+            return { erro: "O campo CPF é obrigatório." };
+        }
+        if (cpfLimpo.length !== 11 || REGEX_DIGITOS_IGUAIS.test(cpfLimpo)) {
+            return { erro: "O CPF deve conter exatamente 11 dígitos numéricos válidos." };
+        }
+    }
+
+    if (!nomeLimpo) {
+        return { erro: "O campo Nome é obrigatório." };
+    }
+    if (!REGEX_SOMENTE_LETRAS.test(nomeLimpo)) {
+        return { erro: "O campo Nome deve conter somente letras." };
+    }
+
+    if (!emailLimpo) {
+        return { erro: "O campo E-mail é obrigatório." };
+    }
+
+    if (!teleLimpo || teleLimpo.length !== 11) {
+        return { erro: "O campo Telefone deve conter exatamente 11 dígitos (DDD + número)." };
+    }
+
+    return {
+        cpfLimpo,
+        nomeLimpo,
+        emailLimpo,
+        teleLimpo
+    };
+}
+
 // POST - Cadastrar cliente
 router.post("/", (req, res) => {
-    const { Cpf, Nome, Email, Telefone } = req.body;
+    const { Cpf, Nome, Email, Telefone } = req.body || {};
+    const validacao = validarCliente({
+        cpf: Cpf,
+        nome: Nome,
+        email: Email,
+        telefone: Telefone,
+        exigirCpf: true
+    });
 
-    const cpfLimpo = Cpf ? String(Cpf).replace(/\D/g, '') : '';
-    const teleLimpo = Telefone ? String(Telefone).replace(/\D/g, '') : null;
-
-    // Validação dos campos obrigatórios definidos na issue (CPF e E-mail)
-    if (!cpfLimpo || !Email || !Email.trim()) {
-        return res.status(400).json({
-            erro: "Campos obrigatórios faltando (CPF e E-mail)."
-        });
+    if (validacao.erro) {
+        return res.status(400).json({ erro: validacao.erro });
     }
+
+    const { cpfLimpo, nomeLimpo, emailLimpo, teleLimpo } = validacao;
 
     try {
         const stmt = db.prepare(`
@@ -22,26 +66,21 @@ router.post("/", (req, res) => {
             VALUES (?, ?, ?, ?)
         `);
 
-        const result = stmt.run(
-            cpfLimpo,
-            Nome ? Nome.trim() : null,
-            Email.trim(),
-            teleLimpo || null
-        );
+        const result = stmt.run(cpfLimpo, nomeLimpo, emailLimpo, teleLimpo);
 
         return res.status(201).json({
             message: "Cliente cadastrado com sucesso!",
             cliente: {
                 codigo: result.lastInsertRowid,
                 cpf: cpfLimpo,
-                nome: Nome ? Nome.trim() : null,
-                email: Email.trim(),
-                telefone: teleLimpo || null,
+                nome: nomeLimpo,
+                email: emailLimpo,
+                telefone: teleLimpo,
                 status: "ativo"
             }
         });
     } catch (error) {
-        if (error.message.includes("UNIQUE constraint failed")) {
+        if (error.message && error.message.includes("UNIQUE constraint failed")) {
             return res.status(409).json({
                 erro: "Este CPF já está cadastrado para outro cliente."
             });
@@ -55,15 +94,19 @@ router.post("/", (req, res) => {
 // PUT - Atualizar cliente ativo
 router.put("/:codigo", (req, res) => {
     const { codigo } = req.params;
-    const { Nome, Email, Telefone } = req.body;
+    const { Nome, Email, Telefone } = req.body || {};
+    const validacao = validarCliente({
+        nome: Nome,
+        email: Email,
+        telefone: Telefone,
+        exigirCpf: false
+    });
 
-    const teleLimpo = Telefone ? String(Telefone).replace(/\D/g, '') : null;
-
-    if (!Email || !Email.trim()) {
-        return res.status(400).json({
-            erro: "O campo E-mail é obrigatório."
-        });
+    if (validacao.erro) {
+        return res.status(400).json({ erro: validacao.erro });
     }
+
+    const { nomeLimpo, emailLimpo, teleLimpo } = validacao;
 
     try {
         const stmt = db.prepare(`
@@ -72,12 +115,7 @@ router.put("/:codigo", (req, res) => {
             WHERE Codigo = ? AND status = 'ativo'
         `);
 
-        const info = stmt.run(
-            Nome ? Nome.trim() : null,
-            Email.trim(),
-            teleLimpo || null,
-            codigo
-        );
+        const info = stmt.run(nomeLimpo, emailLimpo, teleLimpo, codigo);
 
         if (info.changes === 0) {
             return res.status(404).json({
@@ -89,9 +127,9 @@ router.put("/:codigo", (req, res) => {
             message: "Cadastro de Cliente alterado com sucesso!",
             cliente: {
                 codigo: Number(codigo),
-                nome: Nome ? Nome.trim() : null,
-                email: Email.trim(),
-                telefone: teleLimpo || null
+                nome: nomeLimpo,
+                email: emailLimpo,
+                telefone: teleLimpo
             }
         });
     } catch (error) {
