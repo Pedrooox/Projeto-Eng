@@ -597,8 +597,66 @@
         document.getElementById("resumo-total").textContent = formatarMoeda(total);
     }
 
+    function limparVenda() {
+        carrinho = [];
+        clienteVinculado = null;
+        document.getElementById("form-venda").reset();
+        document.getElementById("item_qtd").value = "1";
+        const feedback = document.getElementById("cliente-status");
+        feedback.textContent = "";
+        feedback.className = "client-feedback";
+        renderizarCarrinho();
+        atualizarResumoFinanceiro();
+    }
+
+    async function confirmarVenda(e) {
+        e.preventDefault();
+
+        if (carrinho.length === 0) {
+            mostrarAlerta("Adicione pelo menos um medicamento ou produto ao carrinho.", "error");
+            document.getElementById("item_select").focus();
+            return;
+        }
+
+        const btnConfirmar = document.getElementById("btn-confirmar-venda");
+        const cpfDigitado = document.getElementById("cliente_cpf").value.trim();
+
+        const payload = {
+            ...(cpfDigitado ? { cpf_cliente: cpfDigitado } : {}),
+            itens: carrinho.map(({ tipo_item, codigo, quantidade }) => ({ tipo_item, codigo, quantidade }))
+        };
+
+        btnConfirmar.disabled = true;
+        btnConfirmar.textContent = "Processando...";
+
+        try {
+            const res = await fetch("/venda", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const json = await res.json();
+
+            if (!res.ok) {
+                mostrarAlerta(json.erro || "Erro ao registrar a venda.", "error");
+                return;
+            }
+
+            mostrarAlerta(json.message || "Venda realizada com sucesso!", "success");
+            limparVenda();
+            await buscarItens();
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        } finally {
+            btnConfirmar.disabled = false;
+            btnConfirmar.textContent = "Confirmar Venda";
+        }
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         buscarItens();
+
+        document.getElementById("form-venda").addEventListener("submit", confirmarVenda);
 
         document.getElementById("btn-buscar-itens").addEventListener("click", () => {
             buscarItens(document.getElementById("busca_item").value);
@@ -613,6 +671,7 @@
 
         document.getElementById("btn-add-item").addEventListener("click", adicionarAoCarrinho);
         document.getElementById("btn-verificar-cpf").addEventListener("click", verificarClientePorCpf);
+        document.getElementById("btn-limpar-venda").addEventListener("click", limparVenda);
 
         document.getElementById("cliente_cpf").addEventListener("input", () => {
             if (clienteVinculado) {
