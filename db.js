@@ -18,12 +18,26 @@ class DatabaseSingleton {
                 codigo INTEGER PRIMARY KEY AUTOINCREMENT,
                 nome_comercial TEXT NOT NULL,
                 nome_generico TEXT,
+                codigo_barras TEXT UNIQUE,
                 unidade_medida TEXT,
                 validade TEXT,
                 preco REAL NOT NULL,
                 quantidade INTEGER NOT NULL DEFAULT 0
             );
         `);
+
+        // Garante coluna e unicidade de codigo_barras em bases SQLite já existentes
+        try {
+            this.db.exec(`ALTER TABLE medicamentos ADD COLUMN codigo_barras TEXT;`);
+        } catch (_) {
+            // Coluna já existe
+        }
+
+        try {
+            this.db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_medicamentos_codigo_barras ON medicamentos(codigo_barras) WHERE codigo_barras IS NOT NULL;`);
+        } catch (_) {
+            // Índice já existe ou há duplicata antiga
+        }
 
         // Criação da tabela de produtos (não-medicamentos: higiene, cosméticos, perfumaria, etc.)
         this.db.exec(`

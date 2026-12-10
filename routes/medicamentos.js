@@ -18,6 +18,10 @@ router.post("/", (req, res) => {
         return res.status(400).json({ erro: mensagemErro });
     }
 
+    if (medicamentoRepo.codigoBarrasDuplicado(req.body.codigo_barras)) {
+        return res.status(409).json({ erro: "Código de barras já cadastrado em outro medicamento." });
+    }
+
     try {
         const medicamento = medicamentoRepo.criar(req.body);
         return res.status(201).json({
@@ -25,6 +29,9 @@ router.post("/", (req, res) => {
             medicamento
         });
     } catch (error) {
+        if (error.message && error.message.includes("UNIQUE constraint failed")) {
+            return res.status(409).json({ erro: "Código de barras já cadastrado em outro medicamento." });
+        }
         console.error("Erro ao inserir medicamento:", error);
         return res.status(500).json({ error: "Erro interno no servidor ao tentar cadastrar o medicamento." });
     }
@@ -57,6 +64,10 @@ router.put("/:codigo", (req, res) => {
         return res.status(400).json({ erro: mensagemErro });
     }
 
+    if (medicamentoRepo.codigoBarrasDuplicado(req.body.codigo_barras, codigo)) {
+        return res.status(409).json({ erro: "Código de barras já utilizado por outro medicamento." });
+    }
+
     try {
         const medicamento = medicamentoRepo.atualizar(codigo, req.body);
         if (!medicamento) {
@@ -68,6 +79,9 @@ router.put("/:codigo", (req, res) => {
             medicamento
         });
     } catch (error) {
+        if (error.message && error.message.includes("UNIQUE constraint failed")) {
+            return res.status(409).json({ erro: "Código de barras já utilizado por outro medicamento." });
+        }
         console.error("Erro ao atualizar medicamento:", error);
         return res.status(500).json({ error: "Erro interno ao atualizar o medicamento." });
     }

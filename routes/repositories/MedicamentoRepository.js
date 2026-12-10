@@ -17,6 +17,12 @@ class MedicamentoRepository {
         return `${ano}-${mes}-${dia}`;
     }
 
+    _formatarCodigoBarras(codigoBarras) {
+        if (codigoBarras === undefined || codigoBarras === null) return null;
+        const limpo = String(codigoBarras).trim();
+        return limpo ? limpo : null;
+    }
+
     validarDados({ nome_comercial, unidade_medida, validade, preco, quantidade }) {
         const precoNumerico = Number(preco);
         const qtdNumerica = Number(quantidade);
@@ -47,17 +53,33 @@ class MedicamentoRepository {
         return { invalido, validadeVencida, unidadeInvalida, precoNumerico, qtdNumerica };
     }
 
+    codigoBarrasDuplicado(codigoBarras, ignorarCodigo = null) {
+        const cb = this._formatarCodigoBarras(codigoBarras);
+        if (!cb) return false;
+
+        if (ignorarCodigo !== null && ignorarCodigo !== undefined) {
+            const row = this.db.prepare('SELECT codigo FROM medicamentos WHERE codigo_barras = ? AND codigo != ?').get(cb, ignorarCodigo);
+            return Boolean(row);
+        }
+
+        const row = this.db.prepare('SELECT codigo FROM medicamentos WHERE codigo_barras = ?').get(cb);
+        return Boolean(row);
+    }
+
     criar(dados) {
         const { precoNumerico, qtdNumerica } = this.validarDados(dados);
+        const cb = this._formatarCodigoBarras(dados.codigo_barras);
+        const nomeGenerico = dados.nome_generico ? dados.nome_generico.trim() : null;
 
         const stmt = this.db.prepare(`
-            INSERT INTO medicamentos (nome_comercial, nome_generico, unidade_medida, validade, preco, quantidade)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO medicamentos (nome_comercial, nome_generico, codigo_barras, unidade_medida, validade, preco, quantidade)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         `);
 
         const info = stmt.run(
             dados.nome_comercial.trim(),
-            dados.nome_generico ? dados.nome_generico.trim() : null,
+            nomeGenerico,
+            cb,
             dados.unidade_medida.trim(),
             dados.validade,
             precoNumerico,
@@ -66,8 +88,9 @@ class MedicamentoRepository {
 
         return {
             codigo: info.lastInsertRowid,
-            nome_comercial: dados.nome_comercial,
-            nome_generico: dados.nome_generico,
+            nome_comercial: dados.nome_comercial.trim(),
+            nome_generico: nomeGenerico,
+            codigo_barras: cb,
             unidade_medida: dados.unidade_medida.trim(),
             validade: dados.validade,
             preco: precoNumerico,
@@ -81,16 +104,19 @@ class MedicamentoRepository {
 
     atualizar(codigo, dados) {
         const { precoNumerico, qtdNumerica } = this.validarDados(dados);
+        const cb = this._formatarCodigoBarras(dados.codigo_barras);
+        const nomeGenerico = dados.nome_generico ? dados.nome_generico.trim() : null;
 
         const stmt = this.db.prepare(`
             UPDATE medicamentos
-            SET nome_comercial = ?, nome_generico = ?, unidade_medida = ?, validade = ?, preco = ?, quantidade = ?
+            SET nome_comercial = ?, nome_generico = ?, codigo_barras = ?, unidade_medida = ?, validade = ?, preco = ?, quantidade = ?
             WHERE codigo = ?
         `);
 
         const info = stmt.run(
             dados.nome_comercial.trim(),
-            dados.nome_generico ? dados.nome_generico.trim() : null,
+            nomeGenerico,
+            cb,
             dados.unidade_medida.trim(),
             dados.validade,
             precoNumerico,
@@ -102,8 +128,9 @@ class MedicamentoRepository {
 
         return {
             codigo: Number(codigo),
-            nome_comercial: dados.nome_comercial,
-            nome_generico: dados.nome_generico,
+            nome_comercial: dados.nome_comercial.trim(),
+            nome_generico: nomeGenerico,
+            codigo_barras: cb,
             unidade_medida: dados.unidade_medida.trim(),
             validade: dados.validade,
             preco: precoNumerico,
