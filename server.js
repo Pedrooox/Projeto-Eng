@@ -1,6 +1,7 @@
 const express = require('express');
 
 // Importa os arquivos de rotas
+const authRoutes = require('./routes/auth');
 const medicamentosRoutes = require('./routes/medicamentos');
 const produtosRoutes = require('./routes/produtos');
 const farmaceuticosRoutes = require('./routes/farmaceuticos');
@@ -15,6 +16,7 @@ app.use(express.json());
 app.use(express.static('public'));
 
 // Conecta as rotas da aplicação
+app.use('/auth', authRoutes);
 app.use('/medicamento', medicamentosRoutes);
 app.use('/produto', produtosRoutes);
 app.use('/farmaceutico', farmaceuticosRoutes);
