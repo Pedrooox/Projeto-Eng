@@ -6,16 +6,9 @@ router.use(express.json());
 
 // Rota POST: Cadastrar medicamento
 router.post("/", (req, res) => {
-    const { invalido, validadeVencida, unidadeInvalida } = medicamentoRepo.validarDados(req.body);
-    if (invalido) {
-        let mensagemErro = "Campos obrigatórios ausentes, preço ou quantidade inválidos.";
-        if (validadeVencida) {
-            mensagemErro = "A data de validade não pode ser anterior à data de hoje.";
-        } else if (unidadeInvalida) {
-            mensagemErro = "Informe uma quantidade válida e selecione uma unidade de medida.";
-        }
-
-        return res.status(400).json({ erro: mensagemErro });
+    const validacao = medicamentoRepo.validarDados(req.body || {});
+    if (validacao.invalido) {
+        return res.status(400).json({ erro: validacao.erro });
     }
 
     if (medicamentoRepo.codigoBarrasDuplicado(req.body.codigo_barras)) {
@@ -51,17 +44,10 @@ router.get("/", (req, res) => {
 // Rota PUT: Alterar medicamento por código
 router.put("/:codigo", (req, res) => {
     const { codigo } = req.params;
-    const { invalido, validadeVencida, unidadeInvalida } = medicamentoRepo.validarDados(req.body);
+    const validacao = medicamentoRepo.validarDados(req.body || {});
 
-    if (invalido) {
-        let mensagemErro = "Campos obrigatórios ausentes, preço ou quantidade inválidos.";
-        if (validadeVencida) {
-            mensagemErro = "A data de validade não pode ser anterior à data de hoje.";
-        } else if (unidadeInvalida) {
-            mensagemErro = "Informe uma quantidade válida e selecione uma unidade de medida.";
-        }
-
-        return res.status(400).json({ erro: mensagemErro });
+    if (validacao.invalido) {
+        return res.status(400).json({ erro: validacao.erro });
     }
 
     if (medicamentoRepo.codigoBarrasDuplicado(req.body.codigo_barras, codigo)) {
