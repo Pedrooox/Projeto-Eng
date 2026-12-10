@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmácia - Gestão de Clientes</title>
+    <link rel="stylesheet" href="cliente.css">
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Farmácia - Atendimento</h1>
+        <p>Sistema de Gestão de Clientes</p>
+    </header>
+
+    <div id="global-alert" class="alert"></div>
+
+    <div class="grid-layout">
+        <div class="card">
+            <h2 id="cli-form-title">Cadastrar Cliente</h2>
+            <form id="form-cli">
+                <div class="linha-campos">
+                    <div class="form-group">
+                        <label>CPF *</label>
+                        <input type="text" id="cli_cpf" required placeholder="Ex: 12345678900">
+                    </div>
+                    <div class="form-group">
+                        <label>Nome</label>
+                        <input type="text" id="cli_nome" placeholder="Ex: Maria da Silva">
+                    </div>
+                </div>
+
+                <div class="linha-campos">
+                    <div class="form-group">
+                        <label>E-mail *</label>
+                        <input type="email" id="cli_email" required placeholder="Ex: maria@email.com">
+                    </div>
+                    <div class="form-group">
+                        <label>Telefone / WhatsApp</label>
+                        <input type="text" id="cli_telefone" placeholder="Ex: 44999998888">
+                    </div>
+                </div>
+
+                <div class="btn-container">
+                    <button type="submit" class="btn-primary" id="cli-btn-salvar">Salvar</button>
+                    <button type="button" class="btn-secondary" id="cli-btn-cancelar" onclick="cancelarOperacaoCli()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Clientes Ativos</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Cód.</th>
+                            <th>CPF</th>
+                            <th>Nome</th>
+                            <th>E-mail</th>
+                            <th>Telefone</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-cli">
+                        <tr><td colspan="6" style="text-align: center;">A carregar...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="clientes.js"></script>
+<script>
+    const API_CLIENTES = "/cliente";
+    let editandoCliCodigo = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+        carregarClientes();
+    });
+
+    const formCli = document.getElementById("form-cli");
+    formCli.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const dados = {
+            Cpf: document.getElementById("cli_cpf").value,
+            Nome: document.getElementById("cli_nome").value,
+            Email: document.getElementById("cli_email").value,
+            Telefone: document.getElementById("cli_telefone").value
+        };
+
+        const url = editandoCliCodigo === null ? API_CLIENTES : `${API_CLIENTES}/${editandoCliCodigo}`;
+        const method = editandoCliCodigo === null ? "POST" : "PUT";
+
+        try {
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dados)
+            });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Sucesso!", "success");
+                limparCli();
+                carregarClientes();
+            } else {
+                mostrarAlerta(json.erro || json.error || "Erro ao processar cliente.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    });
+
+    async function carregarClientes() {
+        try {
+            const res = await fetch(API_CLIENTES);
+            const lista = await res.json();
+            const tbody = document.getElementById("tabela-cli");
+            tbody.innerHTML = "";
+
+            if (!Array.isArray(lista) || lista.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center;">Nenhum cliente registado.</td></tr>`;
+                return;
+            }
+
+            lista.forEach(c => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>#${c.codigo}</td>
+                    <td>${c.cpf}</td>
+                    <td><strong>${c.nome || '-'}</strong></td>
+                    <td>${c.email || '-'}</td>
+                    <td>${c.telefone || '-'}</td>
+                    <td>
+                        <div class="actions">
+                            <button class="btn-action btn-edit">Editar</button>
+                            <button class="btn-action btn-delete">Excluir</button>
+                        </div>
+                    </td>
+                `;
+                tr.querySelector(".btn-edit").addEventListener("click", () => prepararEdicaoCli(c));
+                tr.querySelector(".btn-delete").addEventListener("click", () => deletarCli(c.codigo));
+                tbody.appendChild(tr);
+            });
+        } catch {
+            document.getElementById("tabela-cli").innerHTML = `<tr><td colspan="6" style="text-align: center; color: red;">Erro ao carregar clientes.</td></tr>`;
+        }
+    }
+
+    function prepararEdicaoCli(c) {
+        editandoCliCodigo = c.codigo;
+        document.getElementById("cli-form-title").innerText = `Editar Cliente #${c.codigo}`;
+        document.getElementById("cli-btn-salvar").innerText = "Atualizar";
+
+        const cpfInput = document.getElementById("cli_cpf");
+        cpfInput.value = c.cpf || '';
+        cpfInput.disabled = true;
+
+        document.getElementById("cli_nome").value = c.nome || '';
+        document.getElementById("cli_email").value = c.email || '';
+        document.getElementById("cli_telefone").value = c.telefone || '';
+    }
+
+    function cancelarOperacaoCli() {
+        if (!confirm("Deseja mesmo cancelar a operação? Isto apagará os dados preenchidos até agora")) {
+            return;
+        }
+        limparCli();
+    }
+
+    function limparCli() {
+        editandoCliCodigo = null;
+        document.getElementById("cli-form-title").innerText = "Cadastrar Cliente";
+        document.getElementById("cli-btn-salvar").innerText = "Salvar";
+        formCli.reset();
+
+        const cpfInput = document.getElementById("cli_cpf");
+        cpfInput.disabled = false;
+    }
+
+    async function deletarCli(codigo) {
+        if (!confirm(`Inativar cliente #${codigo}?`)) return;
+        try {
+            const res = await fetch(`${API_CLIENTES}/${codigo}`, { method: "DELETE" });
+            const json = await res.json();
+            if (res.ok) {
+                mostrarAlerta(json.message || "Cliente inativado!", "success");
+                carregarClientes();
+            } else {
+                mostrarAlerta(json.erro || json.error || "Erro ao inativar cliente.", "error");
+            }
+        } catch {
+            mostrarAlerta("Erro de conexão com o servidor.", "error");
+        }
+    }
+
+    function mostrarAlerta(msg, tipo) {
+        const el = document.getElementById("global-alert");
+        el.innerText = msg;
+        el.className = `alert alert-${tipo}`;
+        el.style.display = "block";
+        setTimeout(() => { el.style.display = "none"; }, 4000);
+    }
+</script>
+
+</body>
+</html>
