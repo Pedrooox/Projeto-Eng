@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmácia - Menu Principal</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --danger: #dc2626;
+            --bg: #f1f5f9;
+            --card-bg: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 24px 20px;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 22px;
+            box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.08);
+            margin-bottom: 28px;
+        }
+
+        .brand-title h1 {
+            margin: 0;
+            font-size: 1.3rem;
+            color: var(--primary);
+        }
+
+        .brand-title p {
+            margin: 3px 0 0;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .user-panel {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .user-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e3a8a;
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .user-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+        }
+
+        .btn-logout {
+            padding: 9px 14px;
+            border: 1px solid #fecaca;
+            background: #fee2e2;
+            color: var(--danger);
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s;
+        }
+
+        .btn-logout:hover {
+            background: #fecaca;
+        }
+
+        .section-heading {
+            margin-bottom: 16px;
+        }
+
+        .section-heading h2 {
+            margin: 0 0 4px;
+            font-size: 1.15rem;
+        }
+
+        .section-heading p {
+            margin: 0;
+            font-size: 0.88rem;
+            color: var(--muted);
+        }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 18px;
+        }
+
+        .menu-tile {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 22px 20px;
+            text-decoration: none;
+            color: var(--text);
+            box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.07);
+            transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .menu-tile:hover {
+            transform: translateY(-3px);
+            border-color: var(--primary);
+            box-shadow: 0 10px 22px -6px rgba(37, 99, 235, 0.22);
+        }
+
+        .tile-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: #eff6ff;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+        }
+
+        .tile-title {
+            font-size: 1.02rem;
+            font-weight: 700;
+            margin: 0 0 6px;
+        }
+
+        .tile-desc {
+            font-size: 0.84rem;
+            color: var(--muted);
+            margin: 0 0 14px;
+            line-height: 1.35;
+        }
+
+        .tile-footer {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .empty-state {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 32px;
+            text-align: center;
+            color: var(--muted);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header class="topbar">
+        <div class="brand-title">
+            <h1>Farmácia - Painel de Aplicações</h1>
+            <p id="perfil-subtitulo">Carregando perfil...</p>
+        </div>
+
+        <div class="user-panel">
+            <div class="user-badge" id="welcome-badge">
+                <span class="user-icon" aria-hidden="true">👤</span>
+                <span id="welcome-text">Bem-vindo, Funcionário</span>
+            </div>
+            <button type="button" class="btn-logout" id="btn-logout">Logout</button>
+        </div>
+    </header>
+
+    <div class="section-heading">
+        <h2>Aplicações Disponíveis</h2>
+        <p>Selecione um módulo para abrir</p>
+    </div>
+
+    <div class="menu-grid" id="menu-grid"></div>
+</div>
+
+<script>
+    const APLICACOES = [
+        {
+            arquivo: "clientes.html",
+            titulo: "Clientes",
+            descricao: "Cadastro e consulta de clientes.",
+            icone: "👥"
+        },
+        {
+            arquivo: "coletor.html",
+            titulo: "Coletores",
+            descricao: "Gestão de coletores ativos.",
+            icone: "📦"
+        },
+        {
+            arquivo: "farmaceuticos.html",
+            titulo: "Farmacêuticos",
+            descricao: "Cadastro e controle de farmacêuticos.",
+            icone: "🩺"
+        },
+        {
+            arquivo: "gerentes.html",
+            titulo: "Gerentes",
+            descricao: "Gestão de gerentes da farmácia.",
+            icone: "👔"
+        },
+        {
+            arquivo: "medicamentos.html",
+            titulo: "Medicamentos",
+            descricao: "Controle de medicamentos e estoque.",
+            icone: "💊"
+        },
+        {
+            arquivo: "pedidos.html",
+            titulo: "Pedidos",
+            descricao: "Pedidos de abastecimento e recebimentos.",
+            icone: "📋"
+        },
+        {
+            arquivo: "produtos.html",
+            titulo: "Produtos",
+            descricao: "Itens de higiene, cosméticos e gerais.",
+            icone: "🧴"
+        },
+        {
+            arquivo: "vendas.html",
+            titulo: "Vendas",
+            descricao: "Registro e consulta de vendas.",
+            icone: "🧾"
+        }
+    ];
+
+    function fazerLogout() {
+        sessionStorage.removeItem("usuarioLogado");
+        window.location.href = "/index.html";
+    }
+
+    document.getElementById("btn-logout").addEventListener("click", fazerLogout);
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const raw = sessionStorage.getItem("usuarioLogado");
+        if (!raw) {
+            window.location.href = "/index.html";
+            return;
+        }
+
+        let usuario;
+        try {
+            usuario = JSON.parse(raw);
+        } catch {
+            fazerLogout();
+            return;
+        }
+
+        if (!usuario || !usuario.nome || !usuario.permissoes) {
+            fazerLogout();
+            return;
+        }
+
+        document.getElementById("welcome-text").innerText = `Bem-vindo, ${usuario.nome}`;
+        document.getElementById("perfil-subtitulo").innerText =
+            `Perfil: ${usuario.cargoLabel || usuario.perfil}`;
+
+        const grid = document.getElementById("menu-grid");
+        const permitidos = APLICACOES.filter(app => Number(usuario.permissoes[app.arquivo]) === 1);
+
+        if (permitidos.length === 0) {
+            grid.innerHTML = `
+                <div class="empty-state" style="grid-column: 1 / -1;">
+                    Nenhuma aplicação habilitada para este perfil.
+                </div>
+            `;
+            return;
+        }
+
+        permitidos.forEach(app => {
+            const card = document.createElement("a");
+            card.className = "menu-tile";
+            card.href = `/${app.arquivo}`;
+            card.innerHTML = `
+                <div>
+                    <div class="tile-icon" aria-hidden="true">${app.icone}</div>
+                    <h3 class="tile-title">${app.titulo}</h3>
+                    <p class="tile-desc">${app.descricao}</p>
+                </div>
+                <div class="tile-footer">Abrir ${app.arquivo} →</div>
+            `;
+            grid.appendChild(card);
+        });
+    });
+</script>
+
+</body>
+</html>

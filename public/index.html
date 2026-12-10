@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmácia - Login de Funcionários</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --danger: #dc2626;
+            --bg: #f1f5f9;
+            --card-bg: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #cbd5e1;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #eff6ff 0%, var(--bg) 100%);
+            color: var(--text);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 400px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 32px 28px;
+            box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.14);
+            border: 1px solid #e2e8f0;
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .brand-badge {
+            width: 52px;
+            height: 52px;
+            margin: 0 auto 12px;
+            border-radius: 14px;
+            background: #dbeafe;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .login-header h1 {
+            margin: 0 0 6px;
+            font-size: 1.45rem;
+            color: var(--text);
+        }
+
+        .login-header p {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        input {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+
+        .btn-login {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: var(--primary);
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 6px;
+            transition: background-color 0.15s;
+        }
+
+        .btn-login:hover:not(:disabled) {
+            background: var(--primary-dark);
+        }
+
+        .btn-login:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .footer-note {
+            text-align: center;
+            margin-top: 18px;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-card">
+    <div class="login-header">
+        <div class="brand-badge">+</div>
+        <h1>Farmácia - Acesso</h1>
+        <p>Entre com seu CPF e senha de funcionário</p>
+    </div>
+
+    <div id="login-error" class="alert-error"></div>
+
+    <form id="form-login">
+        <div class="form-group">
+            <label for="login_cpf">CPF</label>
+            <input
+                type="text"
+                id="login_cpf"
+                required
+                maxlength="11"
+                inputmode="numeric"
+                autocomplete="username"
+                placeholder="Somente os 11 dígitos do CPF"
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="login_senha">Senha</label>
+            <input
+                type="password"
+                id="login_senha"
+                required
+                autocomplete="current-password"
+                placeholder="Digite sua senha"
+            >
+        </div>
+
+        <button type="submit" class="btn-login" id="btn-entrar">Entrar</button>
+    </form>
+
+    <div class="footer-note">
+        Acesso restrito a funcionários pré-cadastrados.
+    </div>
+</div>
+
+<script>
+    const cpfInput = document.getElementById("login_cpf");
+    const senhaInput = document.getElementById("login_senha");
+    const erroBox = document.getElementById("login-error");
+    const btnEntrar = document.getElementById("btn-entrar");
+
+    cpfInput.addEventListener("input", (e) => {
+        e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
+    });
+
+    function mostrarErro(msg) {
+        erroBox.innerText = msg;
+        erroBox.style.display = "block";
+    }
+
+    function esconderErro() {
+        erroBox.style.display = "none";
+        erroBox.innerText = "";
+    }
+
+    document.getElementById("form-login").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        esconderErro();
+
+        const cpf = cpfInput.value.replace(/\D/g, "");
+        const senha = senhaInput.value;
+
+        if (cpf.length !== 11) {
+            mostrarErro("Digite um CPF válido com 11 dígitos.");
+            return;
+        }
+        if (!senha.trim()) {
+            mostrarErro("Digite a sua senha.");
+            return;
+        }
+
+        btnEntrar.disabled = true;
+        btnEntrar.innerText = "Entrando...";
+
+        try {
+            const res = await fetch("/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ cpf, senha })
+            });
+
+            const json = await res.json();
+
+            if (!res.ok || !json.usuario) {
+                mostrarErro(json.erro || "Não foi possível realizar o login.");
+                btnEntrar.disabled = false;
+                btnEntrar.innerText = "Entrar";
+                return;
+            }
+
+            sessionStorage.setItem("usuarioLogado", JSON.stringify(json.usuario));
+            window.location.href = "/menu.html";
+        } catch {
+            mostrarErro("Erro de conexão com o servidor.");
+            btnEntrar.disabled = false;
+            btnEntrar.innerText = "Entrar";
+        }
+    });
+</script>
+
+</body>
+</html>
