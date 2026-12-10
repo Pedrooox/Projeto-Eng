@@ -161,7 +161,7 @@
                 </div>
                 <div class="form-group">
                     <label>CPF *</label>
-                    <input type="text" id="ger_cpf" required placeholder="Ex: 12345678900">
+                    <input type="text" id="ger_cpf" required maxlength="11" inputmode="numeric" placeholder="Ex: 12345678900">
                 </div>
                 <div class="form-group">
                     <label>E-mail</label>
@@ -169,7 +169,7 @@
                 </div>
                 <div class="form-group">
                     <label>Telefone *</label>
-                    <input type="text" id="ger_telefone" required placeholder="Ex: 44999998888">
+                    <input type="text" id="ger_telefone" required maxlength="11" inputmode="numeric" placeholder="Ex: 44999998888">
                 </div>
                 <div class="form-group">
                     <label>Senha *</label>
@@ -213,15 +213,69 @@
         carregarGerentes();
     });
 
+    function nomeSomenteLetras(valor) {
+        const limpo = String(valor || "").trim().replace(/\s+/g, " ");
+        return limpo.length >= 2 && /^[A-Za-zÀ-ÖØ-öø-ÿ]+(?:\s[A-Za-zÀ-ÖØ-öø-ÿ]+)*$/.test(limpo);
+    }
+
+    function cpfValido(cpf) {
+        const d = String(cpf || "").replace(/\D/g, "");
+        if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+
+        let soma = 0;
+        for (let i = 0; i < 9; i++) soma += Number(d[i]) * (10 - i);
+        let resto = (soma * 10) % 11;
+        if (resto === 10) resto = 0;
+        if (resto !== Number(d[9])) return false;
+
+        soma = 0;
+        for (let i = 0; i < 10; i++) soma += Number(d[i]) * (11 - i);
+        resto = (soma * 10) % 11;
+        if (resto === 10) resto = 0;
+        return resto === Number(d[10]);
+    }
+
+    function telefone11DigitosValido(tel) {
+        const d = String(tel || "").replace(/\D/g, "");
+        return d.length === 11 && d[2] === "9" && !/^(\d)\1{10}$/.test(d);
+    }
+
+    document.getElementById("ger_cpf").addEventListener("input", (e) => {
+        e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
+    });
+
+    document.getElementById("ger_telefone").addEventListener("input", (e) => {
+        e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
+    });
+
     const formGer = document.getElementById("form-ger");
     formGer.addEventListener("submit", async (e) => {
         e.preventDefault();
+
+        const nomeLimpo = document.getElementById("ger_nome").value.trim().replace(/\s+/g, " ");
+        const cpfLimpo = document.getElementById("ger_cpf").value.replace(/\D/g, "");
+        const telLimpo = document.getElementById("ger_telefone").value.replace(/\D/g, "");
+        const senhaValor = document.getElementById("ger_senha").value;
+
+        if (!nomeSomenteLetras(nomeLimpo)) {
+            mostrarAlerta("O nome deve conter apenas letras e espaços (sem números).", "error");
+            return;
+        }
+        if (editandoGerCodigo === null && !cpfValido(cpfLimpo)) {
+            mostrarAlerta("Informe um CPF válido com 11 dígitos.", "error");
+            return;
+        }
+        if (!telefone11DigitosValido(telLimpo)) {
+            mostrarAlerta("Informe um telefone com 11 dígitos (DDD + 9 + número, ex: 44999998888).", "error");
+            return;
+        }
+
         const dados = {
-            Cpf: document.getElementById("ger_cpf").value,
-            Nome: document.getElementById("ger_nome").value,
+            Cpf: cpfLimpo,
+            Nome: nomeLimpo,
             Email: document.getElementById("ger_email").value,
-            Telefone: document.getElementById("ger_telefone").value,
-            Senha: document.getElementById("ger_senha").value
+            Telefone: telLimpo,
+            Senha: senhaValor
         };
 
         const url = editandoGerCodigo === null ? "/gerente" : `/gerente/${editandoGerCodigo}`;
